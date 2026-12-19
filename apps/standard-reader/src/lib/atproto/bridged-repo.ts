@@ -54,16 +54,21 @@ export const BRIDGE_HANDLE_PATTERN = `%${BRIDGE_HANDLE_SUFFIX}`;
  * - `"web"` — the bulk mirrors only (`*.web.brid.gy`). What the reader-facing
  *   "Hide mirrored websites" setting turns on, and all it has ever meant:
  *   `*.ap.brid.gy` authors chose to be here, so the setting keeps them.
- * - `"all"` — every `*.brid.gy` repo, both bridges. The **signed-out** app:
- *   a reader with no account has expressed no preferences and subscribed to
- *   nobody, so the network surfaces they land on show only writing published
- *   natively to AT Protocol. Signing in restores the bridges, and the setting
+ * - `"all"` — every `*.brid.gy` repo, both bridges.
+ * - `"signed-out"` — `"all"`, plus adult content (`#/server/reader/adult-filters`).
+ *   What a request with no reader gets, and never a setting: someone with no
+ *   account has expressed no preferences and subscribed to nobody, so the
+ *   network surfaces they land on show only writing published natively to AT
+ *   Protocol, and none of it porn. Signing in restores both, and the setting
  *   above then governs the mirrors.
  *
  * Scoped per request rather than baked into the filters because the two
  * audiences want different corpora out of the same queries.
  */
-export type BridgeExclusion = false | "web" | "all";
+export type BridgeExclusion = BridgeExclusionSetting | "signed-out";
+
+/** The subset of {@link BridgeExclusion} a reader can choose in settings. */
+export type BridgeExclusionSetting = false | "web" | "all";
 
 /**
  * The exclusion a **curated** surface uses — the Discover rails and the digest,
@@ -76,16 +81,16 @@ export type BridgeExclusion = false | "web" | "all";
 export function curatedBridgeExclusion(
   exclusion: BridgeExclusion,
 ): Exclude<BridgeExclusion, false> {
-  return exclusion === "all" ? "all" : "web";
+  return exclusion || "web";
 }
 
 /** The `ILIKE` pattern an active {@link BridgeExclusion} filters on. */
 export function bridgeHandlePattern(
   exclusion: Exclude<BridgeExclusion, false>,
 ): string {
-  return exclusion === "all"
-    ? BRIDGE_HANDLE_PATTERN
-    : WEB_BRIDGE_HANDLE_PATTERN;
+  return exclusion === "web"
+    ? WEB_BRIDGE_HANDLE_PATTERN
+    : BRIDGE_HANDLE_PATTERN;
 }
 
 function endsWithSuffix(
@@ -118,7 +123,7 @@ export function isExcludedBridgeHandle(
   exclusion: BridgeExclusion,
 ): boolean {
   if (!exclusion) return false;
-  return exclusion === "all"
-    ? isBridgeHandle(handle)
-    : isWebBridgeHandle(handle);
+  return exclusion === "web"
+    ? isWebBridgeHandle(handle)
+    : isBridgeHandle(handle);
 }

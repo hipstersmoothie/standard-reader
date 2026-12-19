@@ -25,7 +25,7 @@ import {
   normalizeAppearance,
   parseAppearanceCookie,
 } from "#/lib/appearance";
-import type { BridgeExclusion } from "#/lib/atproto/bridged-repo";
+import type { BridgeExclusionSetting } from "#/lib/atproto/bridged-repo";
 import type { ContentLanguageCode } from "#/lib/content-language";
 import {
   DEFAULT_FEED_LANGUAGES,
@@ -1300,16 +1300,18 @@ const setUsePublicationThemePreference = createServerFn({ method: "POST" })
 // which is also what every network-wide query falls back to.
 const getBridgeExclusionPreference = createServerFn({ method: "GET" })
   .middleware([dbMiddleware, maybeAuthMiddleware])
-  .handler(async ({ context }): Promise<{ exclusion: BridgeExclusion }> => {
-    const session = context?.session;
-    if (!session?.user) return { exclusion: DEFAULT_BRIDGE_EXCLUSION };
+  .handler(
+    async ({ context }): Promise<{ exclusion: BridgeExclusionSetting }> => {
+      const session = context?.session;
+      if (!session?.user) return { exclusion: DEFAULT_BRIDGE_EXCLUSION };
 
-    const row = await context.db.query.user.findFirst({
-      where: eq(context.schema.user.id, session.user.id),
-      columns: { excludeWebBridge: true, excludeAllBridges: true },
-    });
-    return { exclusion: dbValuesToBridgeExclusion(row ?? {}) };
-  });
+      const row = await context.db.query.user.findFirst({
+        where: eq(context.schema.user.id, session.user.id),
+        columns: { excludeWebBridge: true, excludeAllBridges: true },
+      });
+      return { exclusion: dbValuesToBridgeExclusion(row ?? {}) };
+    },
+  );
 
 const getBridgeExclusionPreferenceQueryOptions = queryOptions({
   queryKey: ["bridgeExclusionPreference"] as const,
@@ -1321,7 +1323,10 @@ const setBridgeExclusionPreference = createServerFn({ method: "POST" })
   .middleware([dbMiddleware, maybeAuthMiddleware])
   .validator(z.object({ exclusion: z.enum(BRIDGE_EXCLUSION_OPTIONS) }))
   .handler(
-    async ({ data, context }): Promise<{ exclusion: BridgeExclusion }> => {
+    async ({
+      data,
+      context,
+    }): Promise<{ exclusion: BridgeExclusionSetting }> => {
       if (!context?.session?.user) {
         return { exclusion: DEFAULT_BRIDGE_EXCLUSION };
       }

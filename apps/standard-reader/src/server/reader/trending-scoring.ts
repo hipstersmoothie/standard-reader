@@ -65,11 +65,23 @@ export const ARTICLE_BLEND = {
 /** Minimum distinct recommenders (excluding self) for an article to trend. */
 export const MIN_ARTICLE_RECOMMENDERS = 2;
 
-/** Max articles from the same publication in one rail. */
-export const MAX_PER_PUBLICATION = 1;
+/** Max articles from one publication, and from one author, in one rail. */
+export const MAX_PER_SOURCE_IN_RAIL = 1;
 
-/** Max articles from the same authoring repo DID in one rail. */
-export const MAX_PER_AUTHOR = 1;
+/**
+ * Max articles from one publication, and from one author, on the full Trending
+ * page. Looser than the rail's one, because the page is meant to be the longer
+ * list — but the page's floor is a single recommender, so without a cap one
+ * account and one friend could fill it.
+ */
+export const MAX_PER_SOURCE_ON_PAGE = 2;
+
+/**
+ * The signed-out chronological feeds show at most this many of an author's
+ * posts per {@link AUTHOR_BURST_HOURS}.
+ */
+export const AUTHOR_BURST_POSTS = 2;
+export const AUTHOR_BURST_HOURS = 6;
 
 /** Constellation backlink sync: max concurrent HTTP requests. */
 export const BACKLINK_SYNC_CONCURRENCY = 16;
@@ -106,10 +118,15 @@ export function freshnessFromPublishedAtSql(publishedAtCol: string): string {
 
 /**
  * Apply per-publication and per-author diversity caps over a score-ordered list.
+ * `maxPerSource` caps both, defaulting to the rails' one apiece.
  */
 export function applyTrendingDiversityCaps<
   T extends Pick<ArticleCard, "uri" | "publicationUri" | "did">,
->(articles: Array<T>, limit: number): Array<T> {
+>(
+  articles: Array<T>,
+  limit: number,
+  maxPerSource: number = MAX_PER_SOURCE_IN_RAIL,
+): Array<T> {
   const result: Array<T> = [];
   const pubCounts = new Map<string, number>();
   const authorCounts = new Map<string, number>();
@@ -121,7 +138,7 @@ export function applyTrendingDiversityCaps<
     const pubCount = pubCounts.get(pubKey) ?? 0;
     const authorCount = authorCounts.get(article.did) ?? 0;
 
-    if (pubCount >= MAX_PER_PUBLICATION || authorCount >= MAX_PER_AUTHOR) {
+    if (pubCount >= maxPerSource || authorCount >= maxPerSource) {
       continue;
     }
 

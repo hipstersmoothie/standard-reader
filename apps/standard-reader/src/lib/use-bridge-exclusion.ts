@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { user } from "#/integrations/tanstack-query/api-user.functions";
-import type { BridgeExclusion } from "#/lib/atproto/bridged-repo";
+import type { BridgeExclusionSetting } from "#/lib/atproto/bridged-repo";
 
 import {
   bridgeExclusionToKey,
@@ -10,8 +10,8 @@ import {
 } from "./exclude-web-bridge";
 
 export interface BridgeExclusionContextValue {
-  exclusion: BridgeExclusion;
-  setExclusion: (next: BridgeExclusion) => void;
+  exclusion: BridgeExclusionSetting;
+  setExclusion: (next: BridgeExclusionSetting) => void;
   isPending: boolean;
 }
 
@@ -28,7 +28,7 @@ export function useBridgeExclusion(): BridgeExclusionContextValue {
   const exclusion = data?.exclusion ?? DEFAULT_BRIDGE_EXCLUSION;
 
   const setMutation = useMutation({
-    mutationFn: async (next: BridgeExclusion) => {
+    mutationFn: async (next: BridgeExclusionSetting) => {
       return await user.setBridgeExclusionPreference({
         data: { exclusion: bridgeExclusionToKey(next) },
       });
@@ -59,7 +59,7 @@ export function useBridgeExclusion(): BridgeExclusionContextValue {
   });
 
   const setExclusion = useCallback(
-    (next: BridgeExclusion) => {
+    (next: BridgeExclusionSetting) => {
       if (next === exclusion) return;
       setMutation.mutate(next);
     },

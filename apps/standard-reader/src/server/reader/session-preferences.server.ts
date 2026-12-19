@@ -31,8 +31,8 @@ export interface ReaderSessionPreferences {
   /**
    * How much of Bridgy Fed this request hides — see {@link BridgeExclusion}.
    *
-   * `"all"` for anyone without a reader session: the signed-out app shows no
-   * bridged accounts at all. A signed-in reader gets their own "Hide mirrored
+   * `"signed-out"` for anyone without a reader session: the signed-out app
+   * shows no bridged accounts at all, and no adult content. A signed-in reader gets their own "Hide mirrored
    * websites" setting (`#/lib/exclude-web-bridge`) instead, which covers the
    * web bridge only, is account-level with no cookie mirror, and is off by
    * default — so signing in *adds* the bridges back rather than taking
@@ -62,7 +62,8 @@ export interface ReaderSessionPreferences {
 
 /**
  * What a request with no reader session sees: every `*.brid.gy` repo hidden,
- * both the bulk web mirrors and the opt-in ActivityPub bridge.
+ * both the bulk web mirrors and the opt-in ActivityPub bridge, and adult
+ * publishers with them.
  *
  * Signed out there is nothing of the reader's own on the page — no
  * subscriptions, no preferences, no history — so the network-wide surfaces are
@@ -70,7 +71,7 @@ export interface ReaderSessionPreferences {
  * AT Protocol. The bridges come back on sign-in, where the reader's own setting
  * governs them.
  */
-const SIGNED_OUT_EXCLUDE_BRIDGED: BridgeExclusion = "all";
+const SIGNED_OUT_EXCLUDE_BRIDGED: BridgeExclusion = "signed-out";
 
 function readSessionTokenCookie(
   cookieHeader: string | null,

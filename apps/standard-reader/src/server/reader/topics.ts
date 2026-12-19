@@ -13,6 +13,10 @@ import {
 import { WEB_BRIDGE_HANDLE_PATTERN } from "#/lib/atproto/bridged-repo";
 import { EXCLUDED_PUBLICATION_URL_PATTERN } from "#/lib/publication/exclusions";
 import { cdnImageUrl } from "#/server/atproto/blob";
+import {
+  notAdultDocumentSql,
+  notAdultPublicationWhere,
+} from "#/server/reader/adult-filters";
 
 import { documentInLanguagesSql } from "./language-filters.ts";
 import type { ArticleCardSort } from "./queries.ts";
@@ -449,6 +453,11 @@ function topicDocumentWhere(tags: Array<string>): SQL {
     AND p.deleted = false
     AND p.show_in_discover = true
     AND p.url NOT ILIKE ${EXCLUDED_PUBLICATION_URL_PATTERN}
+    AND ${notAdultDocumentSql({
+      did: sql`d.did`,
+      publicationUri: sql`d.publication_uri`,
+      title: sql`d.title`,
+    })}
   `;
 }
 
@@ -610,7 +619,13 @@ export async function topicPublicationCards(
     .innerJoin(p, eq(p.uri, cp.publicationUri))
     .leftJoin(st, eq(st.publicationUri, p.uri))
     .leftJoin(pr, eq(pr.did, p.did))
-    .where(and(eq(cp.topicSlug, slug), eq(p.deleted, false)))
+    .where(
+      and(
+        eq(cp.topicSlug, slug),
+        eq(p.deleted, false),
+        notAdultPublicationWhere(schema),
+      ),
+    )
     .orderBy(...orderBy)
     .limit(limit)
     .offset(offset);
@@ -625,9 +640,11 @@ export async function countTopicPublications(
   slug: string,
 ): Promise<number> {
   const cp = schema.topicPublications;
+  const p = schema.publications;
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(cp)
-    .where(eq(cp.topicSlug, slug));
+    .innerJoin(p, eq(p.uri, cp.publicationUri))
+    .where(and(eq(cp.topicSlug, slug), notAdultPublicationWhere(schema)));
   return Number(rows[0]?.count ?? 0);
 }

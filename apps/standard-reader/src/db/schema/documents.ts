@@ -154,7 +154,7 @@ export const documents = pgTable(
     // DESC NULLS LAST LIMIT k` (`trendingOrder` in `#/server/reader/queries`).
     // Only a few dozen documents carry a score at any time, so the walk is the
     // scored head and then the newest unscored rows — without the second key
-    // the page query read and disk-sorted the whole 4-day window instead.
+    // an unfloored query read and disk-sorted the whole 4-day window instead.
     index("documents_trending_published_idx")
       .on(
         sql`${table.trendingScore} desc nulls last`,

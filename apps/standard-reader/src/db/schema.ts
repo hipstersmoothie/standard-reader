@@ -22,6 +22,7 @@ export * from "./schema/kosync.ts";
 export * from "./schema/push.ts";
 export * from "./schema/lists.ts";
 export * from "./schema/stats.ts";
+export * from "./schema/adult-publishers.ts";
 export * from "./schema/network-stats.ts";
 export * from "./schema/discover-topics.ts";
 export * from "./schema/topics.ts";

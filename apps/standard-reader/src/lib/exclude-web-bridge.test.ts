@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { BridgeExclusion } from "#/lib/atproto/bridged-repo";
+import type { BridgeExclusionSetting } from "#/lib/atproto/bridged-repo";
 
 import {
   bridgeExclusionFromKey,
@@ -39,7 +39,7 @@ describe("bridge exclusion preference", () => {
     ).toBe("all");
   });
 
-  it.each<BridgeExclusion>([false, "web", "all"])(
+  it.each<BridgeExclusionSetting>([false, "web", "all"])(
     "round-trips %s through the database columns and the picker key",
     (exclusion) => {
       expect(

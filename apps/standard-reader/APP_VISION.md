@@ -1791,7 +1791,22 @@ hand-tuned lists:
   backlink counts + velocity, half-life freshness/decay, and z-score normalization. Articles must be
   published within the last **4 days**, meet a minimum distinct-recommender floor, and pass
   per-publication + per-author diversity caps at read time. Rail reads are cheap indexed queries
-  only — no scoring per request.
+  only — no scoring per request. The full Trending page (Latest → Trending, OPDS, `scope=page`) is
+  the longer list: two per author and per publication, and a floor of **one** recommender who isn't the author. It
+  is never padded with unrecommended posts — a short page is the right answer on a quiet day, and
+  padding by recency hands the page to whoever publishes most often, spam included.
+- **No adult content on Trending or signed out** — Trending (articles, publications and the weekly
+  thread) leaves it out for everyone; the signed-out app and the public OPDS catalog leave it out
+  everywhere they list things, search and topics included. Topic pages leave it out for everyone
+  too, because they are shared. Signed-in feeds, subscriptions and direct links are untouched, and
+  nothing is unpublished. Detection is ours (`src/lib/adult-content.ts`), because the account that
+  prompted it carried no Bluesky label at all: `recomputeAdultPublishers` hourly flags accounts
+  whose recent posts are largely explicit and publications that call themselves 18+ / NSFW, into
+  `adult_publishers`, and explicit titles are filtered at read time to cover the hour before that.
+  A `manual` row overrules the sweep either way (`adult = false` to clear a wrong guess).
+- **One account can't fill a signed-out feed** — home and Latest show a signed-out visitor at most
+  two of an author's posts per six hours. Someone with no account can't unfollow or mute their way
+  out of a flood. Signed-in Latest stays strictly chronological.
 - **Cold start (no follows yet)** — fall back to high-readership publications
   _outside_ the current trending set so Recommended stays distinct from Trending.
 - **No bulk web-bridge mirrors in Recommended** — Discover's Recommended rail (signed-in _and_
