@@ -44,6 +44,7 @@ export const Route = createFileRoute("/opds/publications")({
 
         const [publications, total] = await Promise.all([
           discoverDirectoryPublications(db, schema, {
+            excludeAdult: true,
             limit: OPDS_PAGE_SIZE,
             offset: (page - 1) * OPDS_PAGE_SIZE,
             sort,

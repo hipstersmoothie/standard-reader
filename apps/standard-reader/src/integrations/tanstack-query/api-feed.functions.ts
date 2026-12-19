@@ -37,7 +37,7 @@ import { attachCommentCountsToArticles } from "#/server/reader/document-comments
 import {
   countFollowedDocuments,
   countNetworkDocuments,
-  countTrendingDocuments,
+  countTrendingPageArticles,
   popularPublications,
   readerHasAnyFollows,
   recommendedPublications,
@@ -344,6 +344,7 @@ async function resolveHomeFeedContext(
     : {
         discoverOnly: true,
         excludeBridged,
+        limitAuthorBursts: !did,
         languages,
         ...(blockDid ? { viewerDid: blockDid } : {}),
         ...(muteDid ? { muterDid: muteDid } : {}),
@@ -829,7 +830,12 @@ async function loadLatestFeedCritical(
         : []
       : await selectArticleCards(db, schema, {
           ...(!did || data.filter === "all"
-            ? { discoverOnly: true, excludeBridged, languages }
+            ? {
+                discoverOnly: true,
+                excludeBridged,
+                limitAuthorBursts: !did,
+                languages,
+              }
             : {
                 publicationUris: followUris,
                 followedUserDids,
@@ -946,7 +952,7 @@ async function loadLatestFeedCounts(
       : Promise.resolve({ all: 0, unread: 0 }),
     countNetworkDocuments(db, schema, { excludeBridged, languages }),
     did
-      ? countTrendingDocuments(db, schema, "page", {
+      ? countTrendingPageArticles(db, schema, {
           excludeBridged,
           languages: trendingLanguages,
           cap: TRENDING_PAGE_LIMIT,

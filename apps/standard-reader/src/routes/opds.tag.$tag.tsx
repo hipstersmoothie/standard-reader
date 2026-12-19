@@ -32,6 +32,7 @@ export const Route = createFileRoute("/opds/tag/$tag")({
         // heuristic in `articleFeed` is the honest signal here.
         const cards = await selectArticleCards(db, schema, {
           discoverOnly: true,
+          excludeAdult: true,
           limit: OPDS_PAGE_SIZE,
           offset: (page - 1) * OPDS_PAGE_SIZE,
           renderableOnly: true,

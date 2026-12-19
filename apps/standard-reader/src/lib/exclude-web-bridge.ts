@@ -1,6 +1,6 @@
 /**
  * "Bridged accounts" preference — how much of Bridgy Fed one reader hides from
- * every network-wide surface. A {@link BridgeExclusion}:
+ * every network-wide surface. A {@link BridgeExclusionSetting}:
  *
  * - `false` — show everything (the signed-in default).
  * - `"web"` — hide the bulk web bridge (`*.web.brid.gy`) only. Those repos are
@@ -11,8 +11,7 @@
  *   from Latest "All", Discover, search and tag pages, not filtered a page at
  *   a time. `*.ap.brid.gy` authors opted into the bridge, so this keeps them.
  * - `"all"` — hide every `*.brid.gy` repo, the opted-in bridge included, for a
- *   reader who wants only writing published natively to AT Protocol. It is
- *   also what a signed-out visitor always gets.
+ *   reader who wants only writing published natively to AT Protocol.
  *
  * Deliberately **not** applied to anything the reader chose: their
  * subscriptions feed, a publication page they opened, an article they clicked.
@@ -25,9 +24,9 @@
  * Account-level only: there is no cookie mirror.
  */
 
-import type { BridgeExclusion } from "#/lib/atproto/bridged-repo";
+import type { BridgeExclusionSetting } from "#/lib/atproto/bridged-repo";
 
-export const DEFAULT_BRIDGE_EXCLUSION: BridgeExclusion = false;
+export const DEFAULT_BRIDGE_EXCLUSION: BridgeExclusionSetting = false;
 
 export const BRIDGE_EXCLUSION_OPTIONS = ["show", "web", "all"] as const;
 
@@ -35,14 +34,14 @@ export const BRIDGE_EXCLUSION_OPTIONS = ["show", "web", "all"] as const;
 export type BridgeExclusionKey = (typeof BRIDGE_EXCLUSION_OPTIONS)[number];
 
 export function bridgeExclusionToKey(
-  exclusion: BridgeExclusion,
+  exclusion: BridgeExclusionSetting,
 ): BridgeExclusionKey {
   return exclusion === false ? "show" : exclusion;
 }
 
 export function bridgeExclusionFromKey(
   key: BridgeExclusionKey,
-): BridgeExclusion {
+): BridgeExclusionSetting {
   return key === "show" ? false : key;
 }
 
@@ -55,7 +54,7 @@ export function isBridgeExclusionKey(
   );
 }
 
-export function bridgeExclusionToDbValues(exclusion: BridgeExclusion): {
+export function bridgeExclusionToDbValues(exclusion: BridgeExclusionSetting): {
   excludeWebBridge: boolean;
   excludeAllBridges: boolean;
 } {
@@ -68,7 +67,7 @@ export function bridgeExclusionToDbValues(exclusion: BridgeExclusion): {
 export function dbValuesToBridgeExclusion(row: {
   excludeWebBridge?: boolean | null;
   excludeAllBridges?: boolean | null;
-}): BridgeExclusion {
+}): BridgeExclusionSetting {
   if (row.excludeAllBridges === true) return "all";
   if (row.excludeWebBridge === true) return "web";
   return false;

@@ -24,6 +24,7 @@ export const Route = createFileRoute("/opds/latest")({
         // acquisition link is a download button that does nothing.
         const cards = await selectArticleCards(db, schema, {
           discoverOnly: true,
+          excludeAdult: true,
           limit: OPDS_PAGE_SIZE,
           offset: (page - 1) * OPDS_PAGE_SIZE,
           renderableOnly: true,

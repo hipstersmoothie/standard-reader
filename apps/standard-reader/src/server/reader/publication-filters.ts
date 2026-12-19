@@ -6,6 +6,10 @@ import type { Schema } from "#/integrations/tanstack-query/api-shapes";
 import type { BridgeExclusion } from "#/lib/atproto/bridged-repo";
 import { bridgeHandlePattern } from "#/lib/atproto/bridged-repo";
 import { EXCLUDED_PUBLICATION_URL_PATTERN } from "#/lib/publication/exclusions";
+import {
+  notAdultArticleWhere,
+  notAdultPublicationWhere,
+} from "#/server/reader/adult-filters";
 
 /** Read-model filter for directory / search / discovery publication queries. */
 export function discoverEligiblePublicationWhere(
@@ -55,14 +59,20 @@ type ActiveBridgeExclusion = Exclude<BridgeExclusion, false>;
  *
  * An unresolved handle is kept, matching `isExcludedBridgeHandle`: a briefly
  * unreachable DID document should not silently drop a real publisher.
+ *
+ * `profiles` must be `leftJoin`ed on the publication's owner.
  */
 export function notBridgedPublicationWhere(
-  pr: Schema["profiles"],
+  schema: Schema,
   exclusion: ActiveBridgeExclusion,
 ): SQL {
-  return or(
-    isNull(pr.handle),
-    not(ilike(pr.handle, bridgeHandlePattern(exclusion))),
+  const pr = schema.profiles;
+  return and(
+    or(
+      isNull(pr.handle),
+      not(ilike(pr.handle, bridgeHandlePattern(exclusion))),
+    ),
+    exclusion === "signed-out" ? notAdultPublicationWhere(schema) : undefined,
   ) as SQL;
 }
 
@@ -116,20 +126,23 @@ export function notBridgedAuthorWhere(
   return notBridgedDidWhere(schema.profiles, schema.documents.did, exclusion);
 }
 
-/** Drop a publication whose **owner** is behind a hidden bridge. */
+/**
+ * Drop a publication whose **owner** is behind a hidden bridge — and, signed
+ * out, one that publishes adult content.
+ */
 export function notBridgedPublicationOwnerWhere(
   schema: Schema,
   exclusion: ActiveBridgeExclusion,
 ): SQL {
-  return notBridgedDidWhere(
-    schema.profiles,
-    schema.publications.did,
-    exclusion,
-  );
+  return and(
+    notBridgedDidWhere(schema.profiles, schema.publications.did, exclusion),
+    exclusion === "signed-out" ? notAdultPublicationWhere(schema) : undefined,
+  ) as SQL;
 }
 
 /**
- * Both bridge tests for an article query — author and publication owner.
+ * Both bridge tests for an article query — author and publication owner — and,
+ * signed out, the adult-content one.
  *
  * `p` must be `leftJoin`ed (loose documents have no publication row); the owner
  * test passes trivially for them since `publications.did` is NULL and the
@@ -141,6 +154,7 @@ export function notBridgedArticleWhere(
 ): SQL {
   return and(
     notBridgedAuthorWhere(schema, exclusion),
-    notBridgedPublicationOwnerWhere(schema, exclusion),
+    notBridgedDidWhere(schema.profiles, schema.publications.did, exclusion),
+    exclusion === "signed-out" ? notAdultArticleWhere(schema) : undefined,
   ) as SQL;
 }

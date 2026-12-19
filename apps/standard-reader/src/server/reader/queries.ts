@@ -60,6 +60,12 @@ import {
 import { EXCLUDED_PUBLICATION_URL_PATTERN } from "#/lib/publication/exclusions";
 import { atUriAuthoritySql, notBlockedByViewer } from "#/server/blocks/blocks";
 import { notMutedByViewer } from "#/server/mutes/mutes";
+import {
+  notAdultArticleWhere,
+  notAdultDocumentSql,
+  notAdultPublicationSql,
+  notAdultPublicationWhere,
+} from "#/server/reader/adult-filters";
 import { documentPublishedNotInFuture } from "#/server/reader/document-filters";
 import {
   documentInLanguagesSql,
@@ -89,6 +95,9 @@ import {
   WEEK_HALF_LIFE_HOURS,
   WEEK_MIN_BODY_BYTES,
   applyTrendingDiversityCaps,
+  AUTHOR_BURST_HOURS,
+  AUTHOR_BURST_POSTS,
+  MAX_PER_SOURCE_ON_PAGE,
   halfLifeDecaySql,
   trendingFetchPoolSize,
 } from "#/server/reader/trending-scoring";
@@ -155,6 +164,18 @@ export interface ArticleCardQuery {
    * the follow feed, where every source is one the reader chose.
    */
   excludeBridged?: BridgeExclusion;
+  /**
+   * Show only an author's newest few posts from any one stretch of hours — see
+   * {@link notBuriedByAuthorWhere}. For the signed-out feeds, where a reader
+   * follows nobody and can mute nobody.
+   */
+  limitAuthorBursts?: boolean;
+  /**
+   * Drop adult content without hiding bridges — for the OPDS catalog, which is
+   * public but carries its own rule for mirrors. Everywhere else gets this from
+   * `excludeBridged: "signed-out"`.
+   */
+  excludeAdult?: boolean;
   /**
    * Restrict to documents written in one of these languages, for a reader who
    * picked some in Settings → Feed → Languages (see
@@ -891,6 +912,12 @@ export async function selectArticleCards(
   }
   if (opts.excludeBridged) {
     conds.push(notBridgedArticleWhere(schema, opts.excludeBridged));
+  }
+  if (opts.excludeAdult) {
+    conds.push(notAdultArticleWhere(schema));
+  }
+  if (opts.limitAuthorBursts) {
+    conds.push(notBuriedByAuthorWhere(schema));
   }
   const languageWhere = documentInLanguagesWhere(schema, opts.languages);
   if (languageWhere) {
@@ -1663,7 +1690,15 @@ export async function countNetworkDocumentsLive(
         documentPublishedNotInFuture(d),
         discoverEligibleArticleWhere(p),
         ...(excludeBridged
-          ? [notBridgedArticleWhere(schema, excludeBridged)]
+          ? [
+              // Signed out this also means "no adult content", which the sweep's
+              // precomputed count doesn't subtract — a few hundred out of
+              // hundreds of thousands, and a regex over every title to find out.
+              notBridgedArticleWhere(
+                schema,
+                excludeBridged === "signed-out" ? "all" : excludeBridged,
+              ),
+            ]
           : []),
         documentInLanguagesWhere(schema, languages),
       ),
@@ -1804,7 +1839,10 @@ export async function countUnreadByFollowedUser(
 
 // ── Discovery rails (reads over precomputed aggregates) ─────────────────────
 
-/** `rail` = strict engagement floor + diversity; `page` = score-ranked recency window. */
+/**
+ * `rail` = strict engagement floor + diversity caps; `page` = the longer list,
+ * every article in the window that at least one other person recommended.
+ */
 export type TrendingArticlesScope = "rail" | "page";
 
 /**
@@ -1827,6 +1865,37 @@ export interface TrendingArticlesQuery {
   muterDid?: string;
 }
 
+/**
+ * Somebody other than the author recommended this document recently — the
+ * Trending page's engagement floor.
+ *
+ * Without a floor the page is the scored head (a dozen or so articles) and then
+ * whatever the network published in the last few minutes, all tied on a score
+ * of 0. That is an open door: anyone who publishes often enough "trends", which
+ * is how a porn site's feed came to fill a third of the page.
+ *
+ * Driven from `recommends` rather than `documents.distinct_recommender_count`
+ * because of the plan. Fewer documents pass than the page's LIMIT, so a filter
+ * on `documents` never fills it and reads the whole 4-day window looking for
+ * more (~78k rows, 2.8s). `recommends` is ~11k rows in total, so this starts
+ * from the hundred or so recently recommended URIs and probes each by key.
+ * `= any(array(…))` rather than `in (…)` so that it has to: the array is built
+ * before the scan, where a semi-join is the planner's to reorder — and it did,
+ * back to the 2s window scan, once the adult-content filter joined the query.
+ *
+ * Bounding on `indexed_at` is safe: a document inside the window cannot have
+ * been recommended before it was published.
+ */
+function recentlyRecommendedWhere(schema: Schema): SQL {
+  const r = schema.recommends;
+  return sql`${schema.documents.uri} = any(array(
+    select ${r.documentUri} from ${r}
+    where ${r.deleted} = false
+      and ${r.recommenderDid} <> ${atUriAuthoritySql(sql`${r.documentUri}`)}
+      and ${r.indexedAt} > now() - (${TRENDING_MAX_AGE_DAYS}::text || ' days')::interval
+  ))`;
+}
+
 function trendingArticleWhere(
   schema: Schema,
   scope: TrendingArticlesScope,
@@ -1847,6 +1916,10 @@ function trendingArticleWhere(
     discoverEligibleArticleWhere(p),
     documentPublishedNotInFuture(d),
     sql`${d.publishedAt} > now() - (${TRENDING_MAX_AGE_DAYS}::text || ' days')::interval`,
+    // For everyone, signed in or not. The recompute doesn't score adult
+    // publishers either; this also covers the page's unscored rows, and the
+    // hour before a new one is flagged.
+    notAdultArticleWhere(schema),
   ];
 
   if (excludeBridged) {
@@ -1863,6 +1936,8 @@ function trendingArticleWhere(
       sql`${d.trendingScore} > 0`,
       sql`${d.distinctRecommenderCount} >= ${MIN_ARTICLE_RECOMMENDERS}`,
     );
+  } else {
+    conds.push(recentlyRecommendedWhere(schema));
   }
 
   if (excludeUris.length > 0) {
@@ -1925,20 +2000,31 @@ export async function trendingArticles(
   const pr = schema.profiles;
   const pa = alias(schema.profiles, "pa");
 
+  const totalNeeded = offset + limit;
+
   if (scope === "page") {
-    const rows = await trendingPageQuery(db, schema, limit, {
-      excludeBridged,
-      excludeUris,
-      languages,
-      muterDid,
-      offset,
-      readForDid,
-      viewerDid,
-    });
-    return rows.map((row) => toArticleCard(row));
+    // Capped in memory, so the offset applies to the capped list. The pool is
+    // everything recommended in four days — dozens of rows, not a window scan.
+    const rows = await trendingPageQuery(
+      db,
+      schema,
+      trendingFetchPoolSize(totalNeeded),
+      {
+        excludeBridged,
+        excludeUris,
+        languages,
+        muterDid,
+        readForDid,
+        viewerDid,
+      },
+    );
+    return applyTrendingDiversityCaps(
+      rows.map((row) => toArticleCard(row)),
+      totalNeeded,
+      MAX_PER_SOURCE_ON_PAGE,
+    ).slice(offset);
   }
 
-  const totalNeeded = offset + limit;
   const poolSize = trendingFetchPoolSize(totalNeeded);
 
   const rows = await db
@@ -1981,11 +2067,10 @@ export function trendingPageQuery(
     excludeUris = [],
     excludeBridged = false,
     languages,
-    offset = 0,
     readForDid,
     viewerDid,
     muterDid,
-  }: Omit<TrendingArticlesQuery, "scope"> = {},
+  }: Omit<TrendingArticlesQuery, "offset" | "scope"> = {},
 ) {
   const d = schema.documents;
   const p = schema.publications;
@@ -2011,17 +2096,16 @@ export function trendingPageQuery(
       ),
     )
     .orderBy(...trendingOrder(d))
-    .limit(limit)
-    .offset(offset);
+    .limit(limit);
 }
 
 /**
  * Trending's sort, spelled to match `documents_trending_published_idx`
  * (`trending_score desc nulls last, published_at desc nulls last`). A bare
- * drizzle `desc()` means NULLS FIRST, which that index cannot serve, and the
- * page query fell back to reading every document in the window and sorting
- * them on disk (~400 MB, 0.5–7 s) to return 30. Both columns are NOT NULL, so
- * the order is the same rows either way.
+ * drizzle `desc()` means NULLS FIRST, which that index cannot serve, so a
+ * query with no tighter filter reads every document in the window and sorts
+ * them on disk (~400 MB, 0.5–7 s). Both columns are NOT NULL, so the order is
+ * the same rows either way.
  */
 function trendingOrder(d: Schema["documents"]): Array<SQL> {
   return [
@@ -2291,6 +2375,7 @@ export async function weekInReviewArticles(
     eq(d.deleted, false),
     discoverEligibleArticleWhere(p),
     documentPublishedNotInFuture(d),
+    notAdultArticleWhere(schema),
     sql`${d.publishedAt} > now() - (${sinceDays}::text || ' days')::interval`,
     sql`coalesce(octet_length(${d.textContent}), 0) >= ${WEEK_MIN_BODY_BYTES}`,
     sql`${distinctLikers} >= ${MIN_ARTICLE_RECOMMENDERS}`,
@@ -2327,11 +2412,14 @@ export async function weekInReviewArticles(
   return applyTrendingDiversityCaps(cards, limit).slice(0, limit);
 }
 
-/** Count of discover-eligible articles in the trending candidate set. */
-export async function countTrendingDocuments(
+/**
+ * How many articles the full Trending page lists, stopping at `cap` (the page's
+ * own maximum). Applies the page's per-source cap, so the badge and the list
+ * agree.
+ */
+export async function countTrendingPageArticles(
   db: Db,
   schema: Schema,
-  scope: TrendingArticlesScope = "rail",
   {
     excludeBridged = false,
     languages,
@@ -2339,31 +2427,24 @@ export async function countTrendingDocuments(
   }: {
     excludeBridged?: BridgeExclusion;
     languages?: ReadonlyArray<string>;
-    /**
-     * Stop counting here. The Trending page never lists more than
-     * `TRENDING_PAGE_LIMIT` rows and its badge is clamped to that, so counting
-     * the whole window (~60k documents, ~0.7 s) only to clamp the answer is
-     * wasted work; a capped count stops at the first `cap` matches.
-     */
-    cap?: number;
-  } = {},
+    cap: number;
+  },
 ): Promise<number> {
   const d = schema.documents;
   const p = schema.publications;
 
-  const matching = db
-    .select({ one: sql`1` })
+  const rows = await db
+    .select({ uri: d.uri, did: d.did, publicationUri: d.publicationUri })
     .from(d)
     .leftJoin(p, eq(p.uri, d.publicationUri))
     .where(
       and(
-        ...trendingArticleWhere(schema, scope, [], excludeBridged, languages),
+        ...trendingArticleWhere(schema, "page", [], excludeBridged, languages),
       ),
-    );
-  const [row] = await db
-    .select({ count: sql<number>`count(*)`.mapWith(Number) })
-    .from((cap === undefined ? matching : matching.limit(cap)).as("matching"));
-  return row?.count ?? 0;
+    )
+    .orderBy(...trendingOrder(d))
+    .limit(trendingFetchPoolSize(cap));
+  return applyTrendingDiversityCaps(rows, cap, MAX_PER_SOURCE_ON_PAGE).length;
 }
 
 /**
@@ -2431,6 +2512,7 @@ async function selectTrendingPublicationRows(
       AND p.url NOT ILIKE ${EXCLUDED_PUBLICATION_URL_PATTERN}
       AND coalesce(st.document_count, 0) > 0
       AND coalesce(st.subscriber_count, 0) > 0
+      AND ${notAdultPublicationSql(sql`p.uri`, sql`p.did`)}
       ${bridgeFilter}
     ORDER BY
       coalesce(st.trending_score, 0) DESC,
@@ -2571,6 +2653,7 @@ export async function discoverDirectoryPublications(
     offset,
     query = null,
     excludeBridged = false,
+    excludeAdult = false,
     viewerDid,
     muterDid,
   }: {
@@ -2583,6 +2666,8 @@ export async function discoverDirectoryPublications(
     query?: string | null;
     /** Hide bridged repos — see {@link ArticleCardQuery.excludeBridged}. */
     excludeBridged?: BridgeExclusion;
+    /** See {@link ArticleCardQuery.excludeAdult}. */
+    excludeAdult?: boolean;
     /** See {@link ArticleCardQuery.viewerDid}. */
     viewerDid?: string;
     /** See {@link ArticleCardQuery.muterDid}. */
@@ -2598,6 +2683,9 @@ export async function discoverDirectoryPublications(
   const conds = [discoverEligiblePublicationWhere(p)];
   if (excludeBridged) {
     conds.push(notBridgedPublicationOwnerWhere(schema, excludeBridged));
+  }
+  if (excludeAdult) {
+    conds.push(notAdultPublicationWhere(schema));
   }
   if (viewerDid) {
     conds.push(notBlockedByViewer(schema, viewerDid, sql`${p.did}`));
@@ -2759,9 +2847,18 @@ async function selectTagArticleUris(
             t.published_at desc nulls last, t.uri desc`
         : sql`t.published_at desc nulls last, t.uri desc`;
 
+  const adultFilter =
+    excludeBridged === "signed-out"
+      ? sql`and ${notAdultDocumentSql({
+          did: sql`t.did`,
+          publicationUri: sql`t.publication_uri`,
+          title: sql`t.title`,
+        })}`
+      : sql``;
+
   const result = await db.execute(sql`
     with tagged as materialized (
-      select uri, published_at, did, publication_uri, trending_score, backlink_count
+      select uri, title, published_at, did, publication_uri, trending_score, backlink_count
       from ${schema.documents}
       where deleted = false
         and (published_at is null or published_at <= now())
@@ -2789,11 +2886,36 @@ async function selectTagArticleUris(
         where wbp.did = p.did
           and wbp.handle ilike ${bridgeHandlePattern(excludeBridged)}
       )
+      ${adultFilter}
     order by ${orderBy}
     limit ${limit} offset ${offset}
   `);
 
   return executeRows<{ uri: string }>(result).map((row) => row.uri);
+}
+
+/**
+ * The author hasn't published {@link AUTHOR_BURST_POSTS} newer documents within
+ * {@link AUTHOR_BURST_HOURS} of this one — so a burst of seventy posts takes
+ * two places in a chronological feed instead of the whole page.
+ *
+ * A property of the document rather than of the page, so offsets stay stable.
+ * `uri` breaks ties for batches published with a single timestamp.
+ */
+function notBuriedByAuthorWhere(schema: Schema): SQL {
+  const d = schema.documents;
+  return sql`not exists (
+    select 1 from ${d} newer
+    where newer.did = ${d.did}
+      and newer.deleted = false
+      and newer.published_at >= ${d.publishedAt}
+      and newer.published_at <= least(
+        now(),
+        ${d.publishedAt} + ${AUTHOR_BURST_HOURS} * interval '1 hour'
+      )
+      and (newer.published_at, newer.uri) > (${d.publishedAt}, ${d.uri})
+    offset ${AUTHOR_BURST_POSTS - 1} limit 1
+  )`;
 }
 
 /**
@@ -3160,7 +3282,7 @@ async function publicationCardsByOrderedUris(
         discoverEligiblePublicationWhere(p),
         hasIndexedDocuments(db, schema, p.uri),
         ...(excludeBridged
-          ? [notBridgedPublicationWhere(pr, excludeBridged)]
+          ? [notBridgedPublicationWhere(schema, excludeBridged)]
           : []),
       ),
     );
@@ -3359,7 +3481,7 @@ export async function popularPublications(
     conds.push(notInArray(p.uri, excludeUris));
   }
   if (excludeBridged) {
-    conds.push(notBridgedPublicationWhere(pr, excludeBridged));
+    conds.push(notBridgedPublicationWhere(schema, excludeBridged));
   }
 
   const poolSize = seed ? limit * ROTATION_POOL_MULTIPLIER : limit;
@@ -3946,12 +4068,16 @@ export async function relatedArticles(
   // web-bridge one is — an `ArticleCard` carries both handles but not `lang` —
   // so narrow the pool first. Both scorers cap at 30 URIs, so this is a
   // primary-key lookup over at most 60 rows, not a scan.
-  const languageWhere = documentInLanguagesWhere(schema, opts.languages);
-  if (languageWhere && uris.length > 0) {
+  // The signed-out adult filter reads a table the card doesn't carry either.
+  const poolWhere = and(
+    documentInLanguagesWhere(schema, opts.languages),
+    exclusion === "signed-out" ? notAdultArticleWhere(schema) : undefined,
+  );
+  if (poolWhere && uris.length > 0) {
     const allowed = await db
       .select({ uri: schema.documents.uri })
       .from(schema.documents)
-      .where(and(inArray(schema.documents.uri, uris), languageWhere));
+      .where(and(inArray(schema.documents.uri, uris), poolWhere));
     const keep = new Set(allowed.map((row) => row.uri));
     uris = uris.filter((uri) => keep.has(uri));
     if (uris.length === 0) return [];

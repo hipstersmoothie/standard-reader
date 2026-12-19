@@ -11,6 +11,13 @@ import {
   sql,
 } from "drizzle-orm";
 
+import {
+  ADULT_ACCOUNT_RULE,
+  EXPLICIT_PATTERN,
+  SELF_DESCRIBED_PATTERN,
+  SUGGESTIVE_PATTERN,
+  toPostgresPattern,
+} from "#/lib/adult-content";
 import { WEB_BRIDGE_HANDLE_PATTERN } from "#/lib/atproto/bridged-repo";
 import { mapWithConcurrency } from "#/lib/concurrency";
 import { hasRenderableArticleBody } from "#/lib/document/renderable";
@@ -26,6 +33,7 @@ import { loadGlotlid } from "#/server/lang/glotlid";
 import { isJevConfigured, jevLanguage } from "#/server/lang/jev";
 import { documentLanguageSample } from "#/server/lang/sample";
 import { writeDocumentLanguages } from "#/server/lang/store";
+import { notAdultDocumentSql } from "#/server/reader/adult-filters";
 import { deriveSerialKind } from "#/server/reader/series";
 import {
   ARTICLE_BLEND,
@@ -365,6 +373,11 @@ export async function recomputeDocumentTrending(): Promise<void> {
         AND p.deleted = false
         AND p.show_in_discover = true
         AND p.url NOT ILIKE ${EXCLUDED_PUBLICATION_URL_PATTERN}
+        AND ${notAdultDocumentSql({
+          did: sql`d.did`,
+          publicationUri: sql`d.publication_uri`,
+          title: sql`d.title`,
+        })}
         AND d.published_at > now() - (${maxAge}::text || ' days')::interval
         AND d.published_at <= now()
     ),
@@ -449,8 +462,8 @@ export async function recomputeDocumentTrending(): Promise<void> {
   `);
 
   // Clear scores left on documents that have since fallen out of the candidate
-  // set — aged past the window, unpublished, deleted, or on a publication that
-  // left Discover. The old zeroing pass never did this: its predicate selected
+  // set — aged past the window, unpublished, deleted, flagged as adult, or on a
+  // publication that left Discover. The old zeroing pass never did this: its predicate selected
   // *eligible* rows, so anything that aged out kept its last score forever (276
   // such rows at the time of writing, against 13 legitimately current ones).
   // Readers are unaffected either way — every trending query re-applies the
@@ -472,6 +485,11 @@ export async function recomputeDocumentTrending(): Promise<void> {
           AND p.deleted = false
           AND p.show_in_discover = true
           AND p.url NOT ILIKE ${EXCLUDED_PUBLICATION_URL_PATTERN}
+          AND ${notAdultDocumentSql({
+            did: sql`d.did`,
+            publicationUri: sql`d.publication_uri`,
+            title: sql`d.title`,
+          })}
           AND d.deleted = false
           AND d.published_at > now() - (${maxAge}::text || ' days')::interval
           AND d.published_at <= now()
@@ -821,6 +839,103 @@ export async function recomputeNetworkStats(): Promise<void> {
       sql`${networkStats.recomputedAt} < ${recomputedAt}`,
     ),
   );
+}
+
+/**
+ * Rebuild `adult_publishers`: accounts whose recent posts are largely explicit,
+ * and publications that describe themselves as adult. The patterns and
+ * thresholds, and where they come from, are in `#/lib/adult-content`.
+ *
+ * Only accounts that can appear on the surfaces this protects are sampled —
+ * everyone outside the bulk web bridge who published this quarter, plus anyone
+ * (bridged or not) recommended recently enough to trend. That is one index probe
+ * for each of a few thousand accounts, ~4s warm and ~15s cold; the mirrors would
+ * be 8k more, none of which a signed-out reader is ever shown.
+ *
+ * `manual` rows are never written over, in either direction.
+ */
+export async function recomputeAdultPublishers(): Promise<void> {
+  const rule = ADULT_ACCOUNT_RULE;
+  const explicit = toPostgresPattern(EXPLICIT_PATTERN);
+  const suggestive = toPostgresPattern(SUGGESTIVE_PATTERN);
+  const selfDescribed = toPostgresPattern(SELF_DESCRIBED_PATTERN);
+  const sampleWindow = sql`(${rule.sampleDays} * interval '1 day')`;
+
+  await db.execute(sql`
+    WITH active AS (
+      SELECT p.did
+      FROM publications p
+      JOIN publication_stats st ON st.publication_uri = p.uri
+      LEFT JOIN profiles pr ON pr.did = p.did
+      WHERE p.deleted = false
+        AND st.last_document_at > now() - ${sampleWindow}
+        AND (pr.handle IS NULL OR pr.handle NOT ILIKE ${WEB_BRIDGE_HANDLE_PATTERN})
+      UNION
+      SELECT d.did
+      FROM documents d
+      LEFT JOIN profiles pr ON pr.did = d.did
+      WHERE d.publication_uri IS NULL
+        AND d.deleted = false
+        AND d.published_at > now() - ${sampleWindow}
+        AND (pr.handle IS NULL OR pr.handle NOT ILIKE ${WEB_BRIDGE_HANDLE_PATTERN})
+      UNION
+      SELECT d.did
+      FROM recommends r
+      JOIN documents d ON d.uri = r.document_uri
+      WHERE r.deleted = false
+        AND r.indexed_at > now() - interval '8 days'
+    ),
+    counts AS (
+      SELECT a.did,
+        count(*) AS posts,
+        count(*) FILTER (WHERE s.body ~* ${explicit}) AS explicit,
+        count(*) FILTER (
+          WHERE s.body ~* ${explicit} OR s.body ~* ${suggestive}
+        ) AS suggestive
+      FROM active a
+      CROSS JOIN LATERAL (
+        SELECT concat_ws(' ', d.title, d.description, array_to_string(d.tags, ' ')) AS body
+        FROM documents d
+        WHERE d.did = a.did
+          AND d.deleted = false
+          AND d.published_at <= now()
+          AND d.published_at > now() - ${sampleWindow}
+        ORDER BY d.published_at DESC NULLS LAST
+        LIMIT ${rule.samplePosts}
+      ) s
+      GROUP BY a.did
+    ),
+    flagged AS (
+      SELECT did AS subject, 'posts' AS source
+      FROM counts
+      WHERE (explicit >= ${rule.minMatches}
+             AND explicit >= ${rule.explicitShare}::float8 * posts)
+         OR (suggestive >= ${rule.minMatches}
+             AND suggestive >= ${rule.suggestiveShare}::float8 * posts)
+      UNION ALL
+      SELECT uri, 'description'
+      FROM publications
+      WHERE deleted = false
+        AND concat_ws(' ', name, url, description) ~* ${selfDescribed}
+    ),
+    cleared AS (
+      DELETE FROM adult_publishers ap
+      WHERE (ap.source = 'description'
+             AND NOT EXISTS (SELECT 1 FROM flagged f WHERE f.subject = ap.subject))
+         -- An account is cleared by posting something else, not by going quiet
+         -- or diluting its way to just under the threshold.
+         OR (ap.source = 'posts'
+             AND EXISTS (
+               SELECT 1 FROM counts c
+               WHERE c.did = ap.subject
+                 AND c.posts >= ${rule.minPostsToClear}
+                 AND c.suggestive < ${rule.minMatches}
+             ))
+    )
+    INSERT INTO adult_publishers (subject, source)
+    SELECT subject, source FROM flagged
+    ON CONFLICT (subject) DO NOTHING
+  `);
 }
 
 /**
@@ -1439,6 +1554,13 @@ export async function recomputeDerived(): Promise<void> {
     // Best-effort: an untagged document is shown to everyone rather than
     // hidden from anyone, so falling behind here costs nothing a reader sees.
     // The next sweep picks up the same queue.
+  }
+  try {
+    await recomputeAdultPublishers();
+  } catch (error) {
+    // Last sweep's flags stand, and explicit titles are still filtered at read
+    // time. Loud because nothing else would show that it had stopped.
+    logEvent("ingest.adult_publishers_failed", { error: String(error) });
   }
   await recomputeDocumentTrending();
   // Last: dedup + the passes above are what change the eligible-document set,

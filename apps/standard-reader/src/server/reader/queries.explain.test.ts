@@ -287,31 +287,31 @@ describe.skipIf(!RUN)("network document count — EXPLAIN", () => {
  * The Trending page (home Trending tab, Latest → Trending), with the English
  * default every reader without a language preference now gets.
  *
- * Only a few dozen documents carry a `trending_score` at once, so the right
- * plan walks `documents_trending_published_idx` and stops after a page. Before
- * that index (and with a bare `desc()` meaning NULLS FIRST, which no index
- * served) it was a bitmap scan of the whole 4-day window — ~60k documents,
- * ~400 MB — sorted on disk to return 30: 0.5s warm, 7s cold. That plan has no
- * `Seq Scan`, so the guard is the index name and the absence of a sort.
+ * The page lists only articles someone recommended, which is always fewer than
+ * its LIMIT, so any plan that starts from `documents` reads the whole 4-day
+ * window (~78k rows, 2.8s) hoping to fill it. The right plan starts from the
+ * recently recommended URIs and looks each one up by primary key. That bad plan
+ * has no `Seq Scan on documents` (it walks an index), so the guard is which
+ * index `documents` is read through.
  */
 describe.skipIf(!RUN)("trending page — EXPLAIN", () => {
-  test("walks the trending index instead of sorting the window", async () => {
+  test("starts from recommends instead of walking the window", async () => {
     const plan = await explainSql(
-      trendingPageQuery(db, schema, 30, {
+      trendingPageQuery(db, schema, 100, {
         excludeBridged: "all",
         languages: ["en"],
       }).getSQL(),
     );
 
-    if (!plan.includes("documents_trending_published_idx")) {
+    assertNoSeqScanOnDocuments(plan);
+    if (!/Index Scan using documents_pkey on documents/.test(plan)) {
       expect.fail(
-        `Trending page does not use documents_trending_published_idx — ` +
-          `check the ORDER BY still matches it (\`trendingOrder\`). Full ` +
+        `Trending page does not look documents up by key — check the floor ` +
+          `still reads \`recommends\` (\`recentlyRecommendedWhere\`). Full ` +
           `plan:\n\n${plan}`,
       );
     }
-    expect(plan).not.toMatch(/Sort Method: external/);
-    assertExecTimeUnder(plan, 100);
+    assertExecTimeUnder(plan, EXEC_TIME_BUDGET_MS);
   }, 30_000);
 });
 

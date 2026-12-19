@@ -1247,7 +1247,12 @@ Build each on hip-ui components + StyleX tokens (no raw HTML/inline styles).
 - [x] **Followed by people you follow** — co-subscriptions + likes from co-readers.
 - [x] **Trending publications / Trending articles** — cron-precomputed normalized scores (decay,
       velocity, z-score blend, Constellation backlinks, distinct recommenders excl. self); 4-day
-      recency gate; per-publication + per-author diversity caps on rail reads.
+      recency gate; per-publication + per-author diversity caps on rail reads. The full Trending
+      page requires one recommender other than the author, so it can't be filled by volume alone
+      (a porn site's feed had taken a third of it), and lists at most two per author.
+- [x] **Adult content off Trending and the signed-out app** — hourly `adult_publishers` sweep plus a
+      read-time title filter; signed-out feeds also cap bursts from one author.
+- [ ] Let readers report a publication, feeding `adult_publishers` `manual` rows.
 - [x] **Cold start** — popularity fallback (`trending_score` incl. likes) excluding the trending set (rails stay distinct).
 - [x] **Readers also follow** — co-subscription + co-recommend affinity on publication profiles.
 - [x] **Topics** — auto-derived topic clusters, so Discover stops being ranked by raw tag
