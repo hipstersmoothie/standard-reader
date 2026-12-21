@@ -19,8 +19,7 @@ export type XrpcRequestContext = {
    *
    * `"all"` for an anonymous caller, matching the signed-out app. A caller who
    * authenticated — with a cookie session or a DID token — gets their own
-   * "Hide mirrored websites" setting instead, which covers the web bridge only
-   * and is off by default.
+   * "Bridged accounts" setting instead, which hides the web bridge by default.
    */
   excludeBridged: BridgeExclusion;
   /** Parsed query-string parameters (queries only). */

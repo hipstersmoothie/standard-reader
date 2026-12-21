@@ -5,7 +5,7 @@ import { notBlockedByViewer } from "#/server/blocks/blocks";
 import { notMutedByViewer } from "#/server/mutes/mutes";
 import type { FriendPerson } from "#/server/reader/bsky-friends";
 import { userFollowedDids } from "#/server/reader/bsky-friends";
-import { discoverEligiblePublicationWhere } from "#/server/reader/publication-filters";
+import { listedPublicationWhere } from "#/server/reader/publication-filters";
 
 /**
  * People results for `/search` — the writers behind the articles, which search
@@ -164,7 +164,7 @@ export async function searchPeople(
     })
     .from(p)
     .leftJoin(st, eq(st.publicationUri, p.uri))
-    .where(and(inArray(p.did, dids), discoverEligiblePublicationWhere(p)));
+    .where(and(inArray(p.did, dids), listedPublicationWhere(p)));
 
   const byDid = new Map<
     string,

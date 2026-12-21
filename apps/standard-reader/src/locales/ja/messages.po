@@ -6089,6 +6089,10 @@ msgstr "拡張機能が行わないこと"
 msgid "Default"
 msgstr ""
 
+#: src/components/user-settings-view.tsx
+msgid "Bridgy Fed brings posts in from outside AT Protocol. Most are websites it mirrors without anyone there asking; the rest are authors who chose to bridge (ap.brid.gy). Mirrored websites are left out of Latest, Discover, search, and tag pages unless you choose Show all. Hide all leaves out every bridged account. Publications you subscribe to are never hidden."
+msgstr ""
+
 #: src/routes/_layout.index.tsx
 msgid "Loading recommendations"
 msgstr "おすすめを読み込み中"
@@ -7563,8 +7567,8 @@ msgid "If something is confusing, broken, or missing, the <0>feedback board</0> 
 msgstr ""
 
 #: src/components/user-settings-view.tsx
-msgid "Bridgy Fed brings posts in from outside AT Protocol. Most are websites it mirrors without anyone there asking; the rest are authors who chose to bridge (ap.brid.gy). Hide the mirrored websites, or every bridged account, from Latest, Discover, search, and tag pages. Publications you already subscribe to are never hidden."
-msgstr ""
+#~ msgid "Bridgy Fed brings posts in from outside AT Protocol. Most are websites it mirrors without anyone there asking; the rest are authors who chose to bridge (ap.brid.gy). Hide the mirrored websites, or every bridged account, from Latest, Discover, search, and tag pages. Publications you already subscribe to are never hidden."
+#~ msgstr ""
 
 #: src/components/reader/about-view.tsx
 #~ msgid "A lightweight browser extension lets you save and subscribe to publications while you’re out on the web — with subtle badges on bsky.app and a one-click overlay on any page you land on. Your reading list fills itself."

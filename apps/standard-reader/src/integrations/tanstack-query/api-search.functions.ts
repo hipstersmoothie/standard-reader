@@ -62,9 +62,11 @@ import {
 } from "#/server/reader/people-search";
 import {
   discoverEligiblePublicationWhere,
-  notExcludedPublicationArticleWhere,
+  listedPublicationWhere,
   notBridgedArticleWhere,
   notBridgedPublicationOwnerWhere,
+  notExcludedPublicationArticleWhere,
+  notSpamArticleWhere,
 } from "#/server/reader/publication-filters";
 import {
   PUBLICATION_COUNT_CAP,
@@ -285,6 +287,7 @@ const searchArticles = createServerFn({ method: "GET" })
       const baseWhere = and(
         eq(d.deleted, false),
         notExcludedPublicationArticleWhere(p),
+        notSpamArticleWhere(d, p),
         ...(excludeBridged
           ? [notBridgedArticleWhere(schema, excludeBridged)]
           : []),
@@ -871,7 +874,7 @@ async function indexedPublicationsByUrl(
     .from(p)
     .leftJoin(st, eq(st.publicationUri, p.uri))
     .leftJoin(pr, eq(pr.did, p.did))
-    .where(and(discoverEligiblePublicationWhere(p), ilike(p.url, urlLike)))
+    .where(and(listedPublicationWhere(p), ilike(p.url, urlLike)))
     .limit(limit);
 
   return rows.map((row) => toPublicationCard(row));

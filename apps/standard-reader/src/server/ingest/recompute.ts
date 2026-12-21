@@ -36,6 +36,10 @@ import { writeDocumentLanguages } from "#/server/lang/store";
 import { notAdultDocumentSql } from "#/server/reader/adult-filters";
 import { deriveSerialKind } from "#/server/reader/series";
 import {
+  notSpamAccountSql,
+  notSpamDocumentSql,
+} from "#/server/reader/spam-filters";
+import {
   ARTICLE_BLEND,
   BACKLINK_SYNC_CONCURRENCY,
   MIN_ARTICLE_RECOMMENDERS,
@@ -67,6 +71,7 @@ import {
 import { logEvent } from "../observability/log.ts";
 import { replayDeadLetters } from "./consumer.ts";
 import { reconcileDocumentDup, reconcilePublicationGroup } from "./handlers.ts";
+import { recomputePublisherSpam } from "./recompute-spam.ts";
 
 /**
  * How many documents one sweep will language-tag before stopping.
@@ -378,6 +383,7 @@ export async function recomputeDocumentTrending(): Promise<void> {
           publicationUri: sql`d.publication_uri`,
           title: sql`d.title`,
         })}
+        AND ${notSpamDocumentSql(sql`d.did`, sql`p.did`)}
         AND d.published_at > now() - (${maxAge}::text || ' days')::interval
         AND d.published_at <= now()
     ),
@@ -490,6 +496,7 @@ export async function recomputeDocumentTrending(): Promise<void> {
             publicationUri: sql`d.publication_uri`,
             title: sql`d.title`,
           })}
+          AND ${notSpamDocumentSql(sql`d.did`, sql`p.did`)}
           AND d.deleted = false
           AND d.published_at > now() - (${maxAge}::text || ' days')::interval
           AND d.published_at <= now()
@@ -685,6 +692,7 @@ export async function recomputeDiscoverTopicCounts(): Promise<void> {
         WHERE p.show_in_discover = true
           AND p.deleted = false
           AND p.url NOT ILIKE ${EXCLUDED_PUBLICATION_URL_PATTERN}
+          AND ${notSpamAccountSql(sql`p.did`)}
       ),
       pub_topic AS (
         SELECT uri, lower(btrim(topic)) AS topic
@@ -800,6 +808,7 @@ export async function recomputeNetworkStats(): Promise<void> {
             AND p.url NOT ILIKE ${EXCLUDED_PUBLICATION_URL_PATTERN}
           )
         )
+        AND ${notSpamDocumentSql(sql`d.did`, sql`p.did`)}
       -- One scan, two levels: the grand total (the two headline scalars) and
       -- the per-language breakdown the language filter's badge sums. GROUPING()
       -- is 1 for the rollup row and 0 for the per-language ones.
@@ -1561,6 +1570,12 @@ export async function recomputeDerived(): Promise<void> {
     // Last sweep's flags stand, and explicit titles are still filtered at read
     // time. Loud because nothing else would show that it had stopped.
     logEvent("ingest.adult_publishers_failed", { error: String(error) });
+  }
+  try {
+    await recomputePublisherSpam();
+  } catch (error) {
+    // Last sweep's verdicts stand. Loud for the same reason as above.
+    logEvent("ingest.publisher_spam_failed", { error: String(error) });
   }
   await recomputeDocumentTrending();
   // Last: dedup + the passes above are what change the eligible-document set,

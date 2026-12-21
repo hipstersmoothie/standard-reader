@@ -43,6 +43,7 @@
     "backfill:lists": "pnpm exec tsx --env-file=.env scripts/backfill-lists.ts",
     "backfill:languages": "pnpm exec tsx --env-file=.env scripts/backfill-document-languages.ts",
     "backfill:bot-flags": "pnpm exec tsx --env-file=.env scripts/backfill-bot-flags.ts",
+    "backfill:spam": "pnpm exec tsx --env-file=.env scripts/judge-publisher-spam.ts",
     "backfill:serial": "pnpm exec tsx --env-file=.env scripts/backfill-serial-publications.ts",
     "topics:derive": "pnpm exec tsx --env-file=.env scripts/derive-topics.ts",
     "topics:recompute": "pnpm exec tsx --env-file=.env scripts/recompute-topics.ts",

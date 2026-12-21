@@ -1,8 +1,8 @@
 /**
  * What counts as adult content, for keeping it off the surfaces that put
- * writing in front of people who didn't ask for it: the signed-out app and
- * Trending. Nothing here unpublishes anything — a direct link, a subscription
- * and the signed-in feeds are untouched.
+ * writing in front of people who didn't ask for it: the signed-out app,
+ * Trending and network-wide Latest. Nothing here unpublishes anything — a direct
+ * link, a subscription and signed-in search and Discover are untouched.
  *
  * We detect it ourselves because nobody else does in time. The account that
  * prompted this (a porn site posting 70 times a day) carried no Bluesky

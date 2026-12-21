@@ -1,5 +1,8 @@
+import { eq } from "drizzle-orm";
+
 import type { Db, Schema } from "#/integrations/tanstack-query/api-shapes";
 import type { BridgeExclusion } from "#/lib/atproto/bridged-repo";
+import { dbValuesToBridgeExclusion } from "#/lib/exclude-web-bridge";
 import { resolveReaderSessionPreferences } from "#/server/reader/session-preferences.server";
 
 export type XrpcDbContext = {
@@ -48,15 +51,22 @@ export async function getXrpcDbContext(): Promise<XrpcDbContext> {
  * {@link getXrpcDbContext} can only read a cookie session, and resolves `"all"`
  * when it finds none — right for an anonymous caller, who should see what the
  * signed-out app shows, and wrong for one who authenticated with a DID token
- * this resolver cannot see. Those keep the signed-in default until their own
- * preference can be read.
+ * this resolver cannot see. Those get the setting saved on their account, or
+ * the signed-in default if they have never used the app itself.
  */
-export function effectiveBridgeExclusion(
-  ctx: Pick<XrpcDbContext, "excludeBridged" | "hasReaderSession">,
-  auth: unknown,
-): BridgeExclusion {
-  if (ctx.hasReaderSession) return ctx.excludeBridged;
-  return auth ? false : ctx.excludeBridged;
+export async function effectiveBridgeExclusion(
+  ctx: Pick<
+    XrpcDbContext,
+    "db" | "schema" | "excludeBridged" | "hasReaderSession"
+  >,
+  auth: { did: string } | null,
+): Promise<BridgeExclusion> {
+  if (ctx.hasReaderSession || !auth) return ctx.excludeBridged;
+  const row = await ctx.db.query.user.findFirst({
+    where: eq(ctx.schema.user.did, auth.did),
+    columns: { excludeWebBridge: true, excludeAllBridges: true },
+  });
+  return dbValuesToBridgeExclusion(row ?? {});
 }
 
 export function encodeCursor(offset: number): string {

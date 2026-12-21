@@ -11,11 +11,20 @@ import {
 } from "./exclude-web-bridge";
 
 describe("bridge exclusion preference", () => {
-  it("defaults to showing every bridge when nothing is stored", () => {
-    expect(dbValuesToBridgeExclusion({})).toBe(false);
+  it("hides the mirrored websites from a reader who never chose", () => {
+    expect(dbValuesToBridgeExclusion({})).toBe("web");
     expect(
       dbValuesToBridgeExclusion({
         excludeWebBridge: null,
+        excludeAllBridges: null,
+      }),
+    ).toBe("web");
+  });
+
+  it("keeps showing everything to a reader who chose that", () => {
+    expect(
+      dbValuesToBridgeExclusion({
+        excludeWebBridge: false,
         excludeAllBridges: null,
       }),
     ).toBe(false);

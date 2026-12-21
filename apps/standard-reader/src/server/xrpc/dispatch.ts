@@ -150,8 +150,8 @@ export async function dispatchXrpc(request: Request): Promise<Response> {
       requireScopes(auth, entry.scopes);
     }
 
-    const excludeBridged = effectiveBridgeExclusion(
-      { excludeBridged: sessionExcludeBridged, hasReaderSession },
+    const excludeBridged = await effectiveBridgeExclusion(
+      { db, schema, excludeBridged: sessionExcludeBridged, hasReaderSession },
       auth,
     );
 

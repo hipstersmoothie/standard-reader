@@ -10,9 +10,19 @@ import {
   notAdultArticleWhere,
   notAdultPublicationWhere,
 } from "#/server/reader/adult-filters";
+import {
+  notSpamAccountSql,
+  notSpamDocumentSql,
+} from "#/server/reader/spam-filters";
 
-/** Read-model filter for directory / search / discovery publication queries. */
-export function discoverEligiblePublicationWhere(
+/**
+ * A live publication whose owner lets it be listed — spam accounts included.
+ *
+ * For finding a publication the reader named (its address, its author, someone
+ * they follow). Everything that *offers* publications wants
+ * {@link discoverEligiblePublicationWhere}.
+ */
+export function listedPublicationWhere(
   p: Schema["publications"],
   ...extra: Array<SQL | undefined>
 ): SQL {
@@ -26,22 +36,46 @@ export function discoverEligiblePublicationWhere(
   return and(...parts) as SQL;
 }
 
+/** Read-model filter for directory / search / discovery publication queries. */
+export function discoverEligiblePublicationWhere(
+  p: Schema["publications"],
+  ...extra: Array<SQL | undefined>
+): SQL {
+  return listedPublicationWhere(p, notSpamAccountSql(sql`${p.did}`), ...extra);
+}
+
 /**
  * Read-model filter for *article* discovery queries (Latest "All", Trending,
  * tag article counts). A document is discover-eligible when it is a loose
  * document (no publication row — `site` is an `https://` URL with no matching
- * `site.standard.publication`) **or** its publication is discover-eligible.
+ * `site.standard.publication`) **or** its publication is discover-eligible —
+ * and, either way, neither its author nor its publication's owner is a flagged
+ * spam account.
  * Callers must `leftJoin` publications so loose docs surface as `p.uri IS NULL`.
  */
-export function discoverEligibleArticleWhere(p: Schema["publications"]): SQL {
-  return or(
-    isNull(p.uri),
-    and(
-      eq(p.deleted, false),
-      eq(p.showInDiscover, true),
-      not(ilike(p.url, EXCLUDED_PUBLICATION_URL_PATTERN)),
+export function discoverEligibleArticleWhere(
+  d: Schema["documents"],
+  p: Schema["publications"],
+): SQL {
+  return and(
+    or(
+      isNull(p.uri),
+      and(
+        eq(p.deleted, false),
+        eq(p.showInDiscover, true),
+        not(ilike(p.url, EXCLUDED_PUBLICATION_URL_PATTERN)),
+      ),
     ),
+    notSpamArticleWhere(d, p),
   ) as SQL;
+}
+
+/** Neither author nor publication owner is a flagged spam account. */
+export function notSpamArticleWhere(
+  d: Schema["documents"],
+  p: Schema["publications"],
+): SQL {
+  return notSpamDocumentSql(sql`${d.did}`, sql`${p.did}`);
 }
 
 /**

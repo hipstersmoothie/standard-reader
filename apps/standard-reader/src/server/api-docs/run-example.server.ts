@@ -174,8 +174,8 @@ async function runWithSessionAuth(
       schema,
       trackReadingEnabled,
       countOldPostsAsUnreadEnabled,
-      excludeBridged: effectiveBridgeExclusion(
-        { excludeBridged, hasReaderSession },
+      excludeBridged: await effectiveBridgeExclusion(
+        { db, schema, excludeBridged, hasReaderSession },
         auth,
       ),
       params,

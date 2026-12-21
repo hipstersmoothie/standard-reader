@@ -84,8 +84,9 @@ export const user = pgTable("user", {
   /** `true` hides Bridgy Fed's bulk web bridge (`*.web.brid.gy` — websites
    * mirrored into AT Protocol without anyone there asking) from every
    * network-wide surface: Latest "All", Discover, search, tag pages, related
-   * articles. `null`/`false` = shown (default). Never applied to the reader's
-   * own subscriptions, and never to `*.ap.brid.gy`. See
+   * articles. `null` = never chose, which hides them too (the default);
+   * `false` = chose to see them. Never applied to the reader's own
+   * subscriptions, and never to `*.ap.brid.gy`. See
    * `src/lib/exclude-web-bridge.ts`. */
   excludeWebBridge: boolean("exclude_web_bridge"),
   /** `true` widens {@link excludeWebBridge} to every Bridgy Fed repo

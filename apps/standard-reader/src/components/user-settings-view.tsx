@@ -854,7 +854,7 @@ export function UserSettingsView() {
           <Separator />
           <SettingRow
             label={t`Bridged accounts`}
-            description={t`Bridgy Fed brings posts in from outside AT Protocol. Most are websites it mirrors without anyone there asking; the rest are authors who chose to bridge (ap.brid.gy). Hide the mirrored websites, or every bridged account, from Latest, Discover, search, and tag pages. Publications you already subscribe to are never hidden.`}
+            description={t`Bridgy Fed brings posts in from outside AT Protocol. Most are websites it mirrors without anyone there asking; the rest are authors who chose to bridge (ap.brid.gy). Mirrored websites are left out of Latest, Discover, search, and tag pages unless you choose Show all. Hide all leaves out every bridged account. Publications you subscribe to are never hidden.`}
           >
             <SegmentedControl
               aria-label={t`Bridged accounts`}

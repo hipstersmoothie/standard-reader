@@ -343,6 +343,7 @@ async function resolveHomeFeedContext(
       }
     : {
         discoverOnly: true,
+        excludeAdult: true,
         excludeBridged,
         limitAuthorBursts: !did,
         languages,
@@ -832,6 +833,7 @@ async function loadLatestFeedCritical(
           ...(!did || data.filter === "all"
             ? {
                 discoverOnly: true,
+                excludeAdult: true,
                 excludeBridged,
                 limitAuthorBursts: !did,
                 languages,

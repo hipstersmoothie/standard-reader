@@ -49,18 +49,16 @@ export const BRIDGE_HANDLE_PATTERN = `%${BRIDGE_HANDLE_SUFFIX}`;
 /**
  * How much of Bridgy Fed a network-wide read-model query hides.
  *
- * - `false` — nothing. The signed-in default: both bridges are indexed and a
- *   reader who has not said otherwise sees them.
- * - `"web"` — the bulk mirrors only (`*.web.brid.gy`). What the reader-facing
- *   "Hide mirrored websites" setting turns on, and all it has ever meant:
- *   `*.ap.brid.gy` authors chose to be here, so the setting keeps them.
+ * - `false` — nothing. What a reader gets by choosing "Show all" in settings.
+ * - `"web"` — the bulk mirrors only (`*.web.brid.gy`). The signed-in default:
+ *   `*.ap.brid.gy` authors chose to be here, so it keeps them.
  * - `"all"` — every `*.brid.gy` repo, both bridges.
  * - `"signed-out"` — `"all"`, plus adult content (`#/server/reader/adult-filters`).
  *   What a request with no reader gets, and never a setting: someone with no
  *   account has expressed no preferences and subscribed to nobody, so the
  *   network surfaces they land on show only writing published natively to AT
- *   Protocol, and none of it porn. Signing in restores both, and the setting
- *   above then governs the mirrors.
+ *   Protocol, and none of it porn. Signing in restores the opted-in bridge and
+ *   adult content, and the setting above then governs the mirrors.
  *
  * Scoped per request rather than baked into the filters because the two
  * audiences want different corpora out of the same queries.

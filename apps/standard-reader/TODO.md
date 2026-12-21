@@ -1250,9 +1250,13 @@ Build each on hip-ui components + StyleX tokens (no raw HTML/inline styles).
       recency gate; per-publication + per-author diversity caps on rail reads. The full Trending
       page requires one recommender other than the author, so it can't be filled by volume alone
       (a porn site's feed had taken a third of it), and lists at most two per author.
-- [x] **Adult content off Trending and the signed-out app** — hourly `adult_publishers` sweep plus a
+- [x] **Adult content off Trending, network-wide Latest and the signed-out app** — hourly `adult_publishers` sweep plus a
       read-time title filter; signed-out feeds also cap bursts from one author.
-- [ ] Let readers report a publication, feeding `adult_publishers` `manual` rows.
+- [x] **Spam accounts off every network-wide surface** — hourly `recomputePublisherSpam` sweep into
+      `publisher_spam` (`drizzle/0055_*`), judged by Jev ([`judge.ts`](src/server/spam/judge.ts)) and
+      read by [`spam-filters.ts`](src/server/reader/spam-filters.ts). `pnpm backfill:spam` judges
+      everything due at once, for the first run after deploy.
+- [ ] Let readers report a publication, feeding `adult_publishers` / `publisher_spam` `manual` rows.
 - [x] **Cold start** — popularity fallback (`trending_score` incl. likes) excluding the trending set (rails stay distinct).
 - [x] **Readers also follow** — co-subscription + co-recommend affinity on publication profiles.
 - [x] **Topics** — auto-derived topic clusters, so Discover stops being ranked by raw tag
@@ -1486,8 +1490,12 @@ Backend/API exists; UI or copy is missing.
         in settings, digest-style batching for readers who follow many sources, and pruning
         `sent`/`failed` queue rows by age from the hourly recompute sweep.
 
+- [x] **Mirrored websites hidden by default** — a reader who never touched "Bridged accounts" now
+      gets "Hide mirrored" rather than "Show all" (`null` in `user.exclude_web_bridge`; an explicit
+      choice stands). XRPC and MCP callers with a DID token get the setting saved on their account
+      instead of an unconditional "show all".
 - [x] **"Hide mirrored websites" setting** — an account-level toggle
-      (`user.exclude_web_bridge`, default off; [`exclude-web-bridge.ts`](src/lib/exclude-web-bridge.ts),
+      (`user.exclude_web_bridge`, originally default off; [`exclude-web-bridge.ts`](src/lib/exclude-web-bridge.ts),
       `drizzle/0033_*`) that drops Bridgy Fed's bulk `*.web.brid.gy` mirrors from every
       network-wide surface: Latest "All" + badge counts, home network/trending, Discover
       directory + rails + known-publication count, search, tag pages (feed, directory, counts,

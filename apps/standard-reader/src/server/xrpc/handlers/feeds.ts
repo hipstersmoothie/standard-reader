@@ -60,7 +60,7 @@ export async function handleGetLatestFeed(ctx: XrpcRequestContext) {
         : []
       : await selectArticleCards(ctx.db, ctx.schema, {
           ...(!subjectDid || filter === "all"
-            ? { discoverOnly: true, excludeBridged }
+            ? { discoverOnly: true, excludeAdult: true, excludeBridged }
             : {
                 publicationUris: followUris,
                 unreadForDid:

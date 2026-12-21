@@ -87,7 +87,7 @@ export async function invokeXrpc(
     schema: db.schema,
     trackReadingEnabled: db.trackReadingEnabled,
     countOldPostsAsUnreadEnabled: db.countOldPostsAsUnreadEnabled,
-    excludeBridged: effectiveBridgeExclusion(db, auth),
+    excludeBridged: await effectiveBridgeExclusion(db, auth),
     params,
     body: input.body ?? null,
   };

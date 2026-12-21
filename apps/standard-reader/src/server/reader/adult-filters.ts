@@ -6,8 +6,8 @@ import { EXPLICIT_PATTERN, toPostgresPattern } from "#/lib/adult-content";
 import { atUriAuthoritySql } from "#/server/blocks/blocks";
 
 /**
- * Read-model filters that keep adult content off the signed-out app and
- * Trending. The rules are in `#/lib/adult-content`; the table they read is
+ * Read-model filters that keep adult content off the signed-out app,
+ * Trending and network-wide Latest. The rules are in `#/lib/adult-content`; the table they read is
  * rebuilt hourly by `recomputeAdultPublishers`.
  */
 

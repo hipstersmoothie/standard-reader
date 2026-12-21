@@ -89,6 +89,10 @@ import {
   rotationSeed,
 } from "#/server/reader/rail-rotation";
 import {
+  notSpamAccountSql,
+  notSpamDocumentSql,
+} from "#/server/reader/spam-filters";
+import {
   MIN_ARTICLE_RECOMMENDERS,
   TRENDING_MAX_AGE_DAYS,
   WEEK_BACKLINK_WEIGHT,
@@ -171,9 +175,10 @@ export interface ArticleCardQuery {
    */
   limitAuthorBursts?: boolean;
   /**
-   * Drop adult content without hiding bridges — for the OPDS catalog, which is
-   * public but carries its own rule for mirrors. Everywhere else gets this from
-   * `excludeBridged: "signed-out"`.
+   * Drop adult content whatever the bridge setting — for network-wide Latest,
+   * which hides it from everyone, and the OPDS catalog, which is public but
+   * carries its own rule for mirrors. Other surfaces only hide it signed out,
+   * through `excludeBridged: "signed-out"`. Never pass it on the follow feed.
    */
   excludeAdult?: boolean;
   /**
@@ -908,12 +913,13 @@ export async function selectArticleCards(
     // discover-eligible; publication-bound documents must be on a discover-
     // eligible publication. `p` is leftJoin'd below, so loose docs surface as
     // `p.uri IS NULL` and pass the `or(isNull(p.uri), …)` clause.
-    conds.push(discoverEligibleArticleWhere(p));
+    conds.push(discoverEligibleArticleWhere(d, p));
   }
   if (opts.excludeBridged) {
     conds.push(notBridgedArticleWhere(schema, opts.excludeBridged));
   }
-  if (opts.excludeAdult) {
+  // `"signed-out"` already carries this filter; don't run it twice.
+  if (opts.excludeAdult && opts.excludeBridged !== "signed-out") {
     conds.push(notAdultArticleWhere(schema));
   }
   if (opts.limitAuthorBursts) {
@@ -1688,10 +1694,10 @@ export async function countNetworkDocumentsLive(
       and(
         eq(d.deleted, false),
         documentPublishedNotInFuture(d),
-        discoverEligibleArticleWhere(p),
+        discoverEligibleArticleWhere(d, p),
         ...(excludeBridged
           ? [
-              // Signed out this also means "no adult content", which the sweep's
+              // The list also leaves out adult content, which the sweep's
               // precomputed count doesn't subtract — a few hundred out of
               // hundreds of thousands, and a regex over every title to find out.
               notBridgedArticleWhere(
@@ -1913,7 +1919,7 @@ function trendingArticleWhere(
     // Loose documents (no publication) are eligible; publication-bound ones
     // must be on a discover-eligible publication. `p` is leftJoin'd in the
     // trending query builders.
-    discoverEligibleArticleWhere(p),
+    discoverEligibleArticleWhere(d, p),
     documentPublishedNotInFuture(d),
     sql`${d.publishedAt} > now() - (${TRENDING_MAX_AGE_DAYS}::text || ' days')::interval`,
     // For everyone, signed in or not. The recompute doesn't score adult
@@ -2211,7 +2217,7 @@ export async function topNetworkArticles(
 
   const conds = [
     eq(d.deleted, false),
-    discoverEligibleArticleWhere(p),
+    discoverEligibleArticleWhere(d, p),
     documentPublishedNotInFuture(d),
     sql`${d.publishedAt} > now() - (${sinceDays}::text || ' days')::interval`,
   ];
@@ -2373,7 +2379,7 @@ export async function weekInReviewArticles(
 
   const conds = [
     eq(d.deleted, false),
-    discoverEligibleArticleWhere(p),
+    discoverEligibleArticleWhere(d, p),
     documentPublishedNotInFuture(d),
     notAdultArticleWhere(schema),
     sql`${d.publishedAt} > now() - (${sinceDays}::text || ' days')::interval`,
@@ -2513,6 +2519,7 @@ async function selectTrendingPublicationRows(
       AND coalesce(st.document_count, 0) > 0
       AND coalesce(st.subscriber_count, 0) > 0
       AND ${notAdultPublicationSql(sql`p.uri`, sql`p.did`)}
+      AND ${notSpamAccountSql(sql`p.did`)}
       ${bridgeFilter}
     ORDER BY
       coalesce(st.trending_score, 0) DESC,
@@ -2887,6 +2894,7 @@ async function selectTagArticleUris(
           and wbp.handle ilike ${bridgeHandlePattern(excludeBridged)}
       )
       ${adultFilter}
+      and ${notSpamDocumentSql(sql`t.did`, sql`p.did`)}
     order by ${orderBy}
     limit ${limit} offset ${offset}
   `);
@@ -2999,7 +3007,7 @@ export async function countTagArticles(
       and(
         eq(d.deleted, false),
         documentPublishedNotInFuture(d),
-        discoverEligibleArticleWhere(p),
+        discoverEligibleArticleWhere(d, p),
         documentCarriesTagWhere(d, tag),
         ...(excludeBridged
           ? [notBridgedArticleWhere(schema, excludeBridged)]
@@ -4057,34 +4065,36 @@ export async function relatedArticles(
   // worth another predicate. Both scorers cap at 30 URIs, so hydrating the whole
   // merged pool and taking the first `limit` survivors still fills the rail —
   // and the cards already carry both handles.
-  // Either filter can drop candidates, so both need the whole merged pool to
+  // Every filter here can drop candidates, so they get the whole merged pool to
   // still fill `limit`.
-  const widePool = Boolean(exclusion) || (opts.languages?.length ?? 0) > 0;
-  let uris = ranked
-    .slice(0, widePool ? ranked.length : opts.limit)
-    .map((row) => row.uri);
+  let uris = ranked.map((row) => row.uri);
 
   // The language filter cannot be applied after hydration the way the
   // web-bridge one is — an `ArticleCard` carries both handles but not `lang` —
   // so narrow the pool first. Both scorers cap at 30 URIs, so this is a
   // primary-key lookup over at most 60 rows, not a scan.
-  // The signed-out adult filter reads a table the card doesn't carry either.
+  // The spam and signed-out adult filters read tables the card doesn't carry
+  // either.
   const poolWhere = and(
+    notSpamDocumentSql(
+      sql`${schema.documents.did}`,
+      atUriAuthoritySql(sql`${schema.documents.publicationUri}`),
+    ),
     documentInLanguagesWhere(schema, opts.languages),
     exclusion === "signed-out" ? notAdultArticleWhere(schema) : undefined,
   );
-  if (poolWhere && uris.length > 0) {
-    const allowed = await db
-      .select({ uri: schema.documents.uri })
-      .from(schema.documents)
-      .where(and(inArray(schema.documents.uri, uris), poolWhere));
-    const keep = new Set(allowed.map((row) => row.uri));
-    uris = uris.filter((uri) => keep.has(uri));
-    if (uris.length === 0) return [];
-  }
+  const allowed = await db
+    .select({ uri: schema.documents.uri })
+    .from(schema.documents)
+    .where(and(inArray(schema.documents.uri, uris), poolWhere));
+  const keep = new Set(allowed.map((row) => row.uri));
+  uris = uris.filter((uri) => keep.has(uri));
+  // With no bridge to hide, the rest of the pool has nothing left to lose.
+  if (!exclusion) uris = uris.slice(0, opts.limit);
+  if (uris.length === 0) return [];
 
   const cards = await selectArticleCardsByUris(db, schema, uris);
-  if (!exclusion) return cards.slice(0, opts.limit);
+  if (!exclusion) return cards;
 
   return cards
     .filter(

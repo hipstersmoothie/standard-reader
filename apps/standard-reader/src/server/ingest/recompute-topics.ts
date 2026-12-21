@@ -5,6 +5,7 @@ import { WEB_BRIDGE_HANDLE_PATTERN } from "#/lib/atproto/bridged-repo";
 import { chunk } from "#/lib/concurrency";
 import { EXCLUDED_PUBLICATION_URL_PATTERN } from "#/lib/publication/exclusions";
 import { logEvent } from "#/server/observability/log";
+import { notSpamDocumentSql } from "#/server/reader/spam-filters";
 
 import { db } from "../../db/index.ts";
 import { topics, topicPublications, topicTags } from "../../db/schema.ts";
@@ -550,6 +551,7 @@ export async function selectMemberships(
         AND p.url NOT ILIKE ${EXCLUDED_PUBLICATION_URL_PATTERN}
         AND (apr.handle IS NULL OR apr.handle NOT ILIKE ${WEB_BRIDGE_HANDLE_PATTERN})
         AND (ppr.handle IS NULL OR ppr.handle NOT ILIKE ${WEB_BRIDGE_HANDLE_PATTERN})
+        AND ${notSpamDocumentSql(sql`d.did`, sql`p.did`)}
         AND btrim(t) <> ''
     ),
     -- Everything a publication writes with a tag, the denominator of its

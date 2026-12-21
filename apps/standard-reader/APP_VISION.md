@@ -1795,15 +1795,28 @@ hand-tuned lists:
   the longer list: two per author and per publication, and a floor of **one** recommender who isn't the author. It
   is never padded with unrecommended posts — a short page is the right answer on a quiet day, and
   padding by recency hands the page to whoever publishes most often, spam included.
-- **No adult content on Trending or signed out** — Trending (articles, publications and the weekly
-  thread) leaves it out for everyone; the signed-out app and the public OPDS catalog leave it out
+- **No adult content on Trending, Latest or signed out** — Trending (articles, publications and the
+  weekly thread) and network-wide Latest (the "All" tab, home's "All" scope and their API feeds)
+  leave it out for everyone; the signed-out app and the public OPDS catalog leave it out
   everywhere they list things, search and topics included. Topic pages leave it out for everyone
-  too, because they are shared. Signed-in feeds, subscriptions and direct links are untouched, and
-  nothing is unpublished. Detection is ours (`src/lib/adult-content.ts`), because the account that
+  too, because they are shared. Signed-in search, tags and Discover, a reader's own subscriptions
+  and direct links are untouched, and nothing is unpublished. Detection is ours (`src/lib/adult-content.ts`), because the account that
   prompted it carried no Bluesky label at all: `recomputeAdultPublishers` hourly flags accounts
   whose recent posts are largely explicit and publications that call themselves 18+ / NSFW, into
   `adult_publishers`, and explicit titles are filtered at read time to cover the hour before that.
   A `manual` row overrules the sweep either way (`adult = false` to clear a wrong guess).
+- **No spam accounts on anything network-wide, signed in or out** — standard.site became a place to
+  plant backlinks: in December 2026 about one active native account in six was an advert (exam dumps,
+  local-service pages, casino bonuses, followers for sale), and not one of them had ever been
+  recommended by somebody else. `recomputePublisherSpam` (`src/server/ingest/recompute-spam.ts`)
+  asks a classifier about each account's latest posts, hourly for new ones and fortnightly after
+  that, and records the verdict in `publisher_spam`; the question and thresholds are in
+  `src/server/spam/judge.ts`. A flagged account is left out of Latest, Trending, Discover, search,
+  tags, topics, related articles and the digest. It is **not** unpublished: subscriptions, direct
+  links and a lookup by address still work. An account with three subscribers is never flagged, an
+  unjudged one is shown, and a `manual` row overrules the classifier either way. This is a filter
+  rather than a requirement that publications verify themselves: verification proves someone
+  controls a domain, which spammers do too, and most real writers haven't set it up.
 - **One account can't fill a signed-out feed** — home and Latest show a signed-out visitor at most
   two of an author's posts per six hours. Someone with no account can't unfollow or mute their way
   out of a flood. Signed-in Latest stays strictly chronological.
@@ -1812,11 +1825,11 @@ hand-tuned lists:
 - **No bulk web-bridge mirrors in Recommended** — Discover's Recommended rail (signed-in _and_
   cold start) excludes `*.web.brid.gy` publications. Those sites were discovered and mirrored by
   Bridgy Fed, not published here on purpose, and they are a quarter of the discover-eligible
-  corpus — recommending them reads as noise. They stay fully reachable everywhere else: the
-  directory, search, trending, follows, and their own pages. Filtered in SQL, so the rail still
+  corpus — recommending them reads as noise. A reader who chose "Show all" still doesn't get them
+  recommended, but reaches them in the directory, search and trending. Filtered in SQL, so the rail still
   fills to its limit.
-- **"Hide mirrored websites" takes that further, per reader** — an account setting
-  (`user.exclude_web_bridge`, default off; `src/lib/exclude-web-bridge.ts`) that drops
+- **Mirrored websites are hidden unless a reader asks for them** — an account setting
+  (`user.exclude_web_bridge`, default on since December 2026; `src/lib/exclude-web-bridge.ts`) that drops
   `*.web.brid.gy` from _every_ network-wide surface: Latest "All" and its badge counts, the home
   network/trending feeds, Discover's directory and rails, search, tag pages, related articles, and
   the weekly digest's network section. It is deliberately **not** applied to anything the reader
@@ -1829,9 +1842,8 @@ hand-tuned lists:
   `*.brid.gy` repo, the opt-in ActivityPub bridge included, across the same network-wide surfaces.
   Signed out there is nothing of the reader's own on the page — no subscriptions, no preferences,
   no history — so those surfaces are the whole product, and what they should show is writing
-  published natively to AT Protocol. Signing in _adds_ the bridges back: the account setting above
-  is off by default and only ever covers the web bridge, so nothing is taken away by having an
-  account.
+  published natively to AT Protocol. Signing in _adds_ the opted-in bridge back, and the account
+  setting above adds the mirrors.
 
   One `BridgeExclusion` (`false` / `"web"` / `"all"`, in `#/lib/atproto/bridged-repo`) carries this
   through the read-model instead of a boolean: the two audiences want different corpora out of the
@@ -1839,7 +1851,7 @@ hand-tuned lists:
   (`bridgeHandlePattern`), so the query shapes and their measured costs are unchanged.
   `resolveReaderSessionPreferences` is the single place the scope is decided; it also reports
   `hasReaderSession` so the XRPC AppView can tell an anonymous caller (who gets `"all"`) from a
-  DID-token caller whose cookie it simply cannot see (who keeps the signed-in default) —
+  DID-token caller whose cookie it simply cannot see (who gets the setting saved on their account) —
   `effectiveBridgeExclusion` in `#/server/xrpc/db`. Curated surfaces that already dropped the bulk
   mirrors for everybody keep doing so via `curatedBridgeExclusion`, which raises `false` to `"web"`
   and never narrows `"all"`.
@@ -1856,7 +1868,10 @@ hand-tuned lists:
   signed-out visitor sees, for readers who asked to drop every `*.brid.gy` post. Stored as two
   nullable booleans on `user` — the original `exclude_web_bridge` plus `exclude_all_bridges`
   (`drizzle/0046_*`), which wins when set — so the older column keeps its meaning and nothing is
-  backfilled. The default is still "Show all". The same carve-outs apply: subscriptions, pages
+  backfilled. The default is "Hide mirrored": the mirrors were
+  93% of a week's posts, and of 600 sampled not one site vouched for its mirror at
+  `/.well-known/site.standard.publication`. `null` is "never chose"; a stored `false` is a reader who
+  picked "Show all", and stands. The same carve-outs apply: subscriptions, pages
   opened by link, and names searched for directly are never hidden.
 
 ### Language tagging and the language filter

@@ -66,6 +66,7 @@ export async function handleGetHomeFeed(ctx: XrpcRequestContext) {
       }
     : {
         discoverOnly: true as const,
+        excludeAdult: true,
         excludeBridged: ctx.excludeBridged,
         viewerDid: blockDid,
         muterDid: muteDid,

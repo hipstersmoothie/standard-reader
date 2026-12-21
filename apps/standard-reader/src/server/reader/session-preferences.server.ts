@@ -32,11 +32,10 @@ export interface ReaderSessionPreferences {
    * How much of Bridgy Fed this request hides — see {@link BridgeExclusion}.
    *
    * `"signed-out"` for anyone without a reader session: the signed-out app
-   * shows no bridged accounts at all, and no adult content. A signed-in reader gets their own "Hide mirrored
-   * websites" setting (`#/lib/exclude-web-bridge`) instead, which covers the
-   * web bridge only, is account-level with no cookie mirror, and is off by
-   * default — so signing in *adds* the bridges back rather than taking
-   * anything away.
+   * shows no bridged accounts at all, and no adult content. A signed-in reader
+   * gets their own "Bridged accounts" setting (`#/lib/exclude-web-bridge`)
+   * instead, which is account-level with no cookie mirror and hides only the
+   * web bridge until they choose otherwise.
    */
   excludeBridged: BridgeExclusion;
   /**

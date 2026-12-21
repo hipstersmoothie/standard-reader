@@ -17,6 +17,10 @@ import {
   notAdultDocumentSql,
   notAdultPublicationWhere,
 } from "#/server/reader/adult-filters";
+import {
+  notSpamAccountSql,
+  notSpamDocumentSql,
+} from "#/server/reader/spam-filters";
 
 import { documentInLanguagesSql } from "./language-filters.ts";
 import type { ArticleCardSort } from "./queries.ts";
@@ -458,6 +462,7 @@ function topicDocumentWhere(tags: Array<string>): SQL {
       publicationUri: sql`d.publication_uri`,
       title: sql`d.title`,
     })}
+    AND ${notSpamDocumentSql(sql`d.did`, sql`p.did`)}
   `;
 }
 
@@ -624,6 +629,7 @@ export async function topicPublicationCards(
         eq(cp.topicSlug, slug),
         eq(p.deleted, false),
         notAdultPublicationWhere(schema),
+        notSpamAccountSql(sql`${p.did}`),
       ),
     )
     .orderBy(...orderBy)
@@ -645,6 +651,12 @@ export async function countTopicPublications(
     .select({ count: sql<number>`count(*)::int` })
     .from(cp)
     .innerJoin(p, eq(p.uri, cp.publicationUri))
-    .where(and(eq(cp.topicSlug, slug), notAdultPublicationWhere(schema)));
+    .where(
+      and(
+        eq(cp.topicSlug, slug),
+        notAdultPublicationWhere(schema),
+        notSpamAccountSql(sql`${p.did}`),
+      ),
+    );
   return Number(rows[0]?.count ?? 0);
 }

@@ -33,7 +33,7 @@ import {
 import { followedDidsForActor } from "#/server/atproto/bsky-relationships";
 import { filterBlockedCards } from "#/server/blocks/blocks";
 import { documentPublishedNotInFuture } from "#/server/reader/document-filters";
-import { discoverEligiblePublicationWhere } from "#/server/reader/publication-filters";
+import { listedPublicationWhere } from "#/server/reader/publication-filters";
 
 /**
  * Ceiling on candidate author DIDs checked against the Bluesky graph.
@@ -233,7 +233,7 @@ async function candidateAuthorDids(
     .leftJoin(st, eq(st.publicationUri, p.uri))
     .where(
       and(
-        discoverEligiblePublicationWhere(p),
+        listedPublicationWhere(p),
         exists(
           db
             .select({ one: sql`1` })
@@ -273,7 +273,7 @@ async function publicationsByAuthors(
     .where(
       and(
         inArray(p.did, dids),
-        discoverEligiblePublicationWhere(p),
+        listedPublicationWhere(p),
         exists(
           db
             .select({ one: sql`1` })

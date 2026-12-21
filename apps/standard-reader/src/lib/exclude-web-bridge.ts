@@ -2,14 +2,15 @@
  * "Bridged accounts" preference — how much of Bridgy Fed one reader hides from
  * every network-wide surface. A {@link BridgeExclusionSetting}:
  *
- * - `false` — show everything (the signed-in default).
- * - `"web"` — hide the bulk web bridge (`*.web.brid.gy`) only. Those repos are
- *   sites Bridgy discovered and mirrored; nobody at them asked to be here (see
- *   `#/lib/atproto/bridged-repo`). They are also the overwhelming majority of
- *   the corpus — at time of writing 2.57M of 2.99M documents and 5,227 of
- *   14,869 publications — so a reader who does not want them wants them gone
- *   from Latest "All", Discover, search and tag pages, not filtered a page at
- *   a time. `*.ap.brid.gy` authors opted into the bridge, so this keeps them.
+ * - `false` — show everything. Opt-in.
+ * - `"web"` — hide the bulk web bridge (`*.web.brid.gy`) only. **The default.**
+ *   Those repos are sites Bridgy discovered and mirrored; nobody at them asked
+ *   to be here (see `#/lib/atproto/bridged-repo`), and of 600 mirrored
+ *   publications sampled in December 2026 not one site vouched for its mirror
+ *   at `/.well-known/site.standard.publication` — nine named a native
+ *   publication of their own instead. They were also 93% of a week's posts, so
+ *   while they were shown by default the network-wide feeds were mostly them.
+ *   `*.ap.brid.gy` authors opted into the bridge, so this keeps them.
  * - `"all"` — hide every `*.brid.gy` repo, the opted-in bridge included, for a
  *   reader who wants only writing published natively to AT Protocol.
  *
@@ -21,12 +22,14 @@
  * Persisted across two nullable booleans on `user` — `exclude_web_bridge` (the
  * original, web-only setting) and `exclude_all_bridges` (added later, wins when
  * set) — so the older column keeps its meaning and no backfill is needed.
+ * `null` means the reader never chose and gets the default; an explicit `false`
+ * is a reader who picked "Show all" and keeps it.
  * Account-level only: there is no cookie mirror.
  */
 
 import type { BridgeExclusionSetting } from "#/lib/atproto/bridged-repo";
 
-export const DEFAULT_BRIDGE_EXCLUSION: BridgeExclusionSetting = false;
+export const DEFAULT_BRIDGE_EXCLUSION: BridgeExclusionSetting = "web";
 
 export const BRIDGE_EXCLUSION_OPTIONS = ["show", "web", "all"] as const;
 
@@ -69,6 +72,6 @@ export function dbValuesToBridgeExclusion(row: {
   excludeAllBridges?: boolean | null;
 }): BridgeExclusionSetting {
   if (row.excludeAllBridges === true) return "all";
-  if (row.excludeWebBridge === true) return "web";
-  return false;
+  if (row.excludeWebBridge == null) return DEFAULT_BRIDGE_EXCLUSION;
+  return row.excludeWebBridge ? "web" : false;
 }
