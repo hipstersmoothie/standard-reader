@@ -160,6 +160,7 @@ import { Route as OpdsUDidSubscriptionsRouteImport } from './routes/opds.u.$did.
 import { Route as OpdsUDidUnreadRouteImport } from './routes/opds.u.$did.unread'
 import { Route as ApiAuthAtprotoReviewCallbackRouteImport } from './routes/api/auth/atproto/review/callback'
 import { Route as ApiAuthAtprotoReviewMetadataDotjsonRouteImport } from './routes/api/auth/atproto/review/metadata[.]json'
+import { Route as ApiBlobSvgDidCidRouteImport } from './routes/api/blob/svg.$did.$cid'
 
 const DocsHeaderLayoutRoute = DocsHeaderLayoutRouteImport.update({
   id: '/_docs-header-layout',
@@ -944,6 +945,11 @@ const ApiAuthAtprotoReviewMetadataDotjsonRoute =
     path: '/api/auth/atproto/review/metadata.json',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiBlobSvgDidCidRoute = ApiBlobSvgDidCidRouteImport.update({
+  id: '/api/blob/svg/$did/$cid',
+  path: '/api/blob/svg/$did/$cid',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -1094,6 +1100,7 @@ export interface FileRoutesByFullPath {
   '/opds/u/$did/': typeof OpdsUDidIndexRoute
   '/api/auth/atproto/review/callback': typeof ApiAuthAtprotoReviewCallbackRoute
   '/api/auth/atproto/review/metadata.json': typeof ApiAuthAtprotoReviewMetadataDotjsonRoute
+  '/api/blob/svg/$did/$cid': typeof ApiBlobSvgDidCidRoute
 }
 export interface FileRoutesByTo {
   '/': typeof LayoutIndexRoute
@@ -1243,6 +1250,7 @@ export interface FileRoutesByTo {
   '/opds/u/$did': typeof OpdsUDidIndexRoute
   '/api/auth/atproto/review/callback': typeof ApiAuthAtprotoReviewCallbackRoute
   '/api/auth/atproto/review/metadata.json': typeof ApiAuthAtprotoReviewMetadataDotjsonRoute
+  '/api/blob/svg/$did/$cid': typeof ApiBlobSvgDidCidRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1397,6 +1405,7 @@ export interface FileRoutesById {
   '/opds/u/$did/': typeof OpdsUDidIndexRoute
   '/api/auth/atproto/review/callback': typeof ApiAuthAtprotoReviewCallbackRoute
   '/api/auth/atproto/review/metadata.json': typeof ApiAuthAtprotoReviewMetadataDotjsonRoute
+  '/api/blob/svg/$did/$cid': typeof ApiBlobSvgDidCidRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1549,6 +1558,7 @@ export interface FileRouteTypes {
     | '/opds/u/$did/'
     | '/api/auth/atproto/review/callback'
     | '/api/auth/atproto/review/metadata.json'
+    | '/api/blob/svg/$did/$cid'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1698,6 +1708,7 @@ export interface FileRouteTypes {
     | '/opds/u/$did'
     | '/api/auth/atproto/review/callback'
     | '/api/auth/atproto/review/metadata.json'
+    | '/api/blob/svg/$did/$cid'
   id:
     | '__root__'
     | '/_docs-header-layout'
@@ -1851,6 +1862,7 @@ export interface FileRouteTypes {
     | '/opds/u/$did/'
     | '/api/auth/atproto/review/callback'
     | '/api/auth/atproto/review/metadata.json'
+    | '/api/blob/svg/$did/$cid'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1951,6 +1963,7 @@ export interface RootRouteChildren {
   OpdsUDidIndexRoute: typeof OpdsUDidIndexRoute
   ApiAuthAtprotoReviewCallbackRoute: typeof ApiAuthAtprotoReviewCallbackRoute
   ApiAuthAtprotoReviewMetadataDotjsonRoute: typeof ApiAuthAtprotoReviewMetadataDotjsonRoute
+  ApiBlobSvgDidCidRoute: typeof ApiBlobSvgDidCidRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3012,6 +3025,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthAtprotoReviewMetadataDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/blob/svg/$did/$cid': {
+      id: '/api/blob/svg/$did/$cid'
+      path: '/api/blob/svg/$did/$cid'
+      fullPath: '/api/blob/svg/$did/$cid'
+      preLoaderRoute: typeof ApiBlobSvgDidCidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -3276,6 +3296,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthAtprotoReviewCallbackRoute: ApiAuthAtprotoReviewCallbackRoute,
   ApiAuthAtprotoReviewMetadataDotjsonRoute:
     ApiAuthAtprotoReviewMetadataDotjsonRoute,
+  ApiBlobSvgDidCidRoute: ApiBlobSvgDidCidRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

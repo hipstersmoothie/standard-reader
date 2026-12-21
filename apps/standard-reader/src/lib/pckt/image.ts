@@ -1,5 +1,10 @@
 import { normalizeImageAlt } from "#/lib/document/structured-content/image";
-import { cdnImageUrl, blobCid as sharedBlobCid } from "#/server/atproto/blob";
+import {
+  cdnImageUrl,
+  isSvgBlob,
+  blobCid as sharedBlobCid,
+  svgBlobUrl,
+} from "#/server/atproto/blob";
 
 import type { PcktImageBlock } from "./types";
 
@@ -34,6 +39,7 @@ export function pcktImageUrl(
   const cid =
     blobCid(attrs.blob) ?? (typeof src === "string" ? cidFromSrc(src) : null);
   if (!cid) return null;
+  if (isSvgBlob(attrs.blob)) return svgBlobUrl(did, cid);
   return cdnImageUrl(did, cid, "png");
 }
 

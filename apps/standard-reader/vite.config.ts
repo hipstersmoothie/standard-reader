@@ -118,6 +118,23 @@ const config = defineConfig({
     // and warns — then falls back to module mode (base64-embedded WASM) which
     // works fine. The warning is cosmetic only.
     // Ref: https://github.com/unjs/unwasm + nuxt/content#3694
+    // Dev only. Nitro's dev middleware treats any request a browser makes for
+    // an `<img>` (`Sec-Fetch-Dest: image`) as a static asset and never hands it
+    // to the app, so a server route that returns an image answers 404 in dev
+    // while working in production. Dropping the header for those routes sends
+    // them to their handlers. Must come before `nitro()` to run first.
+    {
+      name: "dev-image-server-routes",
+      apply: "serve",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url?.startsWith("/api/blob/")) {
+            delete req.headers["sec-fetch-dest"];
+          }
+          next();
+        });
+      },
+    },
     nitro({
       wasm: { silent: true },
       // Nitro 3's `nf3` dependency tracer calls `realpath` on every file that
