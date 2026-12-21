@@ -1612,6 +1612,15 @@ Backend/API exists; UI or copy is missing.
       offline; while offline it re-probes on an interval, on foreground, and whenever a query
       fails. `useOnlineStatus`, `offlineAwareRetry` and `offline-sync` all read it — the last of
       those was refusing to sync at all on those browsers.
+- [x] **Signed-out shell after sign-in** — readers (mostly Firefox, brand-new accounts) signed in,
+      saw their subscriptions load, then the page looked logged out. The session stayed valid; the
+      page itself was rendered as a guest, from a document that reached the server without the
+      cookie or from the service worker's cached guest copy. `RecoverMissingSession`
+      ([`src/components/recover-missing-session.tsx`](src/components/recover-missing-session.tsx))
+      re-checks the session once per page load when the shell is signed out on a browser with a
+      saved handle, then clears the guest's cached pages/data and re-runs the loaders. It logs
+      `auth.session.recovered`. The navigation cache no longer has a 3s network timeout, so the
+      cached page only stands in when the network fails.
 - [x] **Content rendering gaps** — PCKT gallery renderer (`blog.pckt.block.gallery`); prod scan
       found 54 documents — implemented grid/list/carousel/masonry layouts via
       [`pckt-gallery.tsx`](src/components/reader/content/renderers/pckt-gallery.tsx).

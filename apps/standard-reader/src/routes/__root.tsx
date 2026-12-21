@@ -27,6 +27,7 @@ import {
 import { appearanceStyleVars } from "../components/reader/appearance-vars";
 import { EngagementCountsVisibleProvider } from "../components/reader/engagement-visibility";
 import { editorialFonts, editorialShadow } from "../components/reader/theme";
+import { RecoverMissingSession } from "../components/recover-missing-session";
 import { PlausibleAnalytics } from "../integrations/plausible/analytics";
 import { user } from "../integrations/tanstack-query/api-user.functions";
 import {
@@ -502,6 +503,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         )}
       >
         <PersistOAuthSavedHandle />
+        <RecoverMissingSession />
         <NavTelemetry />
         {isEmbedPath(pathname) ? null : <PlausibleAnalytics />}
         {isEmbedPath(pathname) ? null : <ReloadPrompt />}

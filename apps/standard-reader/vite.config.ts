@@ -221,11 +221,16 @@ const config = defineConfig({
           {
             // Page navigations: prefer the network (fresh SSR HTML), fall back
             // to cache, then to the offline page when both fail.
+            //
+            // No `networkTimeoutSeconds`: the cached copy only stands in when
+            // the network actually fails. A cold SSR can take longer than a
+            // few seconds, and a timeout served the reader's last cached page
+            // instead, which for someone who has just signed in is the guest
+            // shell they saw before signing in.
             urlPattern: ({ request }) => request.mode === "navigate",
             handler: "NetworkFirst",
             options: {
               cacheName: "pages",
-              networkTimeoutSeconds: 3,
               // 30 days, not 24h: an installed app is launched by icon, and a
               // cold start that lands here after a week away must still find a
               // document to boot from. `offline-sync.ts` re-warms `/` on every
