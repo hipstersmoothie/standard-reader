@@ -1,3 +1,5 @@
+import { getPublicUrlClient } from "#/lib/public-url";
+
 import type { BlobRef } from "./types.ts";
 
 /**
@@ -74,6 +76,30 @@ export function cdnImageUrl(
   return `${BSKY_CDN_BASE}/feed_fullsize/plain/${encodeURIComponent(
     did,
   )}/${encodeURIComponent(cid)}@${format}`;
+}
+
+/** Whether a blob ref says it holds an SVG. The record carries the type, so
+ *  this needs no request. */
+export function isSvgBlob(blob: unknown): boolean {
+  return (
+    typeof blob === "object" &&
+    blob !== null &&
+    (blob as BlobRef).mimeType === "image/svg+xml"
+  );
+}
+
+/**
+ * The reader's own address for an SVG blob: the author's original file, served
+ * by `/api/blob/svg/$did/$cid`. Use it instead of {@link cdnImageUrl} for a
+ * blob that {@link isSvgBlob}, because the Bluesky CDN would rasterise it.
+ *
+ * Like a CDN URL it is absolute and never changes for a given blob, so it can
+ * be handed to anything a CDN URL can: an `<img>`, a server-side fetch, a feed
+ * or an export. It is not a Bluesky CDN URL, so the "Image server" preference
+ * leaves it alone.
+ */
+export function svgBlobUrl(did: string, cid: string): string {
+  return `${getPublicUrlClient()}/api/blob/svg/${encodeURIComponent(did)}/${encodeURIComponent(cid)}`;
 }
 
 export type BskyImageKind = "avatar" | "banner";
