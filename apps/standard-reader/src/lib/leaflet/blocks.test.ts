@@ -495,3 +495,34 @@ describe("leafletBlocks canvas posts", () => {
     ]);
   });
 });
+
+describe("leafletBlocks alignment", () => {
+  it("reads a linear page's alignment, with its lexicon's name or without", () => {
+    const entry = (alignment?: string) => ({
+      $type: LEAFLET_PAGE.linearDocumentBlock,
+      block: { $type: LEAFLET_BLOCK.text, plaintext: "Text" },
+      alignment,
+    });
+    const blocks = leafletBlocks({
+      $type: LEAFLET_CONTENT,
+      pages: [
+        {
+          $type: LEAFLET_PAGE.linearDocument,
+          blocks: [
+            entry("lex:pub.leaflet.pages.linearDocument#textAlignCenter"),
+            entry("#textAlignRight"),
+            entry("#textAlignLeft"),
+            entry(),
+          ],
+        },
+      ],
+    });
+
+    expect(blocks.map((block) => block.alignment)).toEqual([
+      "center",
+      "right",
+      undefined,
+      undefined,
+    ]);
+  });
+});

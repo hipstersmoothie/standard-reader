@@ -55,6 +55,15 @@ const lf = {
   }),
 };
 
+const alignedEntry = (
+  block: Record<string, unknown>,
+  alignment: string,
+): Record<string, unknown> => ({
+  $type: "pub.leaflet.pages.linearDocument#block",
+  block,
+  alignment,
+});
+
 function facet(byteStart: number, byteEnd: number, ...features: Array<object>) {
   return { index: { byteStart, byteEnd }, features };
 }
@@ -96,6 +105,38 @@ describe("buildRenderTree — leaflet", () => {
       )}/bafycid@png`,
     );
     expect(image.alt).toBe("Alt");
+  });
+
+  it("keeps how a page aligns its text, but not a list or an image", () => {
+    const token = "pub.leaflet.pages.linearDocument#textAlign";
+    const tree = build(
+      leafletDoc([
+        alignedEntry(lf.text("Centred"), `lex:${token}Center`),
+        alignedEntry(lf.header("Right"), "#textAlignRight"),
+        alignedEntry(lf.text("Justified"), `lex:${token}Justify`),
+        alignedEntry(lf.text("Left"), `lex:${token}Left`),
+        alignedEntry(lf.text("Unknown"), "sideways"),
+        alignedEntry(lf.unorderedList(["Item"]), `lex:${token}Center`),
+        alignedEntry(lf.image("bafycid"), `lex:${token}Center`),
+      ]),
+      { dropCap: true },
+    );
+
+    expect(
+      tree.children.map((node) =>
+        "alignment" in node ? node.alignment : undefined,
+      ),
+    ).toEqual([
+      "center",
+      "right",
+      "justify",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    // Centred text gets no drop cap.
+    expect(tree.children[0]).toMatchObject({ dropCap: false });
   });
 
   it("builds blob image URLs on a custom image CDN", () => {

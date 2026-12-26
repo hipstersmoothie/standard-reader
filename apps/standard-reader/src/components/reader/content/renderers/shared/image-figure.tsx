@@ -50,6 +50,11 @@ const styles = stylex.create({
     maxWidth: "100%",
     width: "auto",
   }),
+  // Fills the figure, however small the file is, within any limit on height.
+  naturalImageFullBleed: {
+    objectFit: "contain",
+    width: "100%",
+  },
   naturalImageRounded: {
     borderRadius: radius.lg,
     cornerShape: "squircle",
@@ -68,8 +73,8 @@ export function ImageFigureView({
 }: {
   src: string;
   alt?: string;
-  /** Caption text when the format carries one separately from `alt` (mochott
-   *  puts the image's description here). Falls back to the alt text. */
+  /** Caption text, when the format carries one separately from `alt` (mochott
+   *  puts the image's description here). Alt text is never shown as one. */
   caption?: string;
   aspectRatio?: number;
   fullBleed?: boolean;
@@ -89,7 +94,7 @@ export function ImageFigureView({
   const [transitionActive, setTransitionActive] = useState(false);
   const magazine = use(MagazineColorContext);
   const altText = normalizeImageAlt(alt);
-  const captionText = normalizeImageAlt(caption) || altText;
+  const captionText = normalizeImageAlt(caption);
   const canOpenLightbox = lightboxEnabled && !magazine;
   const transitionName = LIGHTBOX_IMAGE_TRANSITION_NAME;
   const natural = fit === "natural" && !magazine;
@@ -102,6 +107,7 @@ export function ImageFigureView({
         src={resolveImageSrc(src)}
         {...stylex.props(
           styles.naturalImage(aspectRatio),
+          fullBleed && !canvas && styles.naturalImageFullBleed,
           !fullBleed && styles.naturalImageRounded,
           canvas && canvasBlockStyles.image,
         )}
@@ -117,7 +123,9 @@ export function ImageFigureView({
     <figure
       {...stylex.props(
         articleBodyStyles.imageFigure,
-        fullBleed && !magazine ? articleBodyStyles.imageFullBleed : undefined,
+        fullBleed && !magazine && !canvas
+          ? articleBodyStyles.imageFullBleed
+          : undefined,
         canvas && canvasBlockStyles.figure,
       )}
     >
@@ -151,10 +159,10 @@ export function ImageFigureView({
       )}
       {captionText && !canvas ? (
         <figcaption
-          // A caption that just repeats the alt text would be announced twice;
-          // one that says something else is content in its own right.
-          aria-hidden={captionText === altText ? "true" : undefined}
-          {...stylex.props(articleBodyStyles.imageCaption)}
+          {...stylex.props(
+            articleBodyStyles.imageCaption,
+            fullBleed && !magazine && articleBodyStyles.imageFullBleedCaption,
+          )}
         >
           {captionText}
         </figcaption>

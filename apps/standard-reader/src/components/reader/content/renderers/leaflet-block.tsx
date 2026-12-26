@@ -5,6 +5,7 @@ import {
   DisclosurePanel,
   DisclosureTitle,
 } from "@standard-reader/design-system/disclosure";
+import * as stylex from "@stylexjs/stylex";
 import { use } from "react";
 
 import { normalizeImageAlt } from "#/lib/document/structured-content/image";
@@ -13,7 +14,7 @@ import { leafletImageAspectRatio, leafletImageUrl } from "#/lib/leaflet/image";
 import type { LeafletRenderableBlock } from "#/lib/leaflet/types";
 import type { CodeHighlightsByScheme } from "#/lib/theme";
 
-import { articleBodyStyles } from "../body-styles";
+import { articleBodyStyles, textAlignmentStyle } from "../body-styles";
 import type { ContentBlobContext } from "../types";
 import { LeafletButtonBlockView } from "./leaflet-button";
 import { LeafletBlockList } from "./leaflet-canvas";
@@ -43,14 +44,7 @@ import { ImageFigureView } from "./shared/image-figure";
 import { UnknownBlockView } from "./shared/unknown-block";
 import { StructuredWebsiteView } from "./structured-views";
 
-export function LeafletBlockView({
-  block,
-  blobContext,
-  codeHighlights,
-  articleUrl,
-  dropCap = false,
-  embedded = false,
-}: {
+interface LeafletBlockViewProps {
   block: LeafletRenderableBlock;
   blobContext?: ContentBlobContext;
   codeHighlights?: CodeHighlightsByScheme;
@@ -58,7 +52,29 @@ export function LeafletBlockView({
   articleUrl?: string | null;
   dropCap?: boolean;
   embedded?: boolean;
-}) {
+}
+
+const ALIGNED = new Set(["text", "header", "blockquote", "button"]);
+
+export function LeafletBlockView(props: LeafletBlockViewProps) {
+  const { alignment, kind } = props.block;
+  const view = <LeafletBlockContent {...props} />;
+
+  return alignment && ALIGNED.has(kind) ? (
+    <div {...stylex.props(textAlignmentStyle(alignment))}>{view}</div>
+  ) : (
+    view
+  );
+}
+
+function LeafletBlockContent({
+  block,
+  blobContext,
+  codeHighlights,
+  articleUrl,
+  dropCap = false,
+  embedded = false,
+}: LeafletBlockViewProps) {
   const canvas = use(LeafletCanvasContext);
   switch (block.kind) {
     case "text": {

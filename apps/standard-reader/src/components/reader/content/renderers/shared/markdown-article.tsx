@@ -234,25 +234,20 @@ function useMarkdownComponents(
       p: ({ children, node }) => {
         // A paragraph that is nothing but a lone image renders as a semantic
         // <figure>. The Markdown title (`![alt](url "title")`) becomes the
-        // visible caption, falling back to the alt text — matching how
-        // structured image blocks caption themselves (`ImageFigureView`). The
-        // real alt stays on the <img> (set in `MarkdownImage`) for screen
-        // readers, so the caption is `aria-hidden` to avoid double-announcing.
+        // visible caption; alt text is never shown as one, matching structured
+        // image blocks (`ImageFigureView`). The alt stays on the <img> (set in
+        // `MarkdownImage`) for screen readers.
         // Lifting the image out of the <p> also keeps the <figure> from being
         // illegally nested inside a paragraph, which the SSR HTML parser would
         // otherwise unwrap and break hydration.
         const standaloneImage = node ? standaloneImageParagraph(node) : null;
         if (standaloneImage) {
-          const caption = normalizeImageAlt(
-            standaloneImage.title,
-            standaloneImage.alt,
-          );
+          const caption = normalizeImageAlt(standaloneImage.title);
           return (
             <figure {...stylex.props(articleBodyStyles.imageFigure)}>
               {children}
               {caption ? (
                 <figcaption
-                  aria-hidden="true"
                   {...stylex.props(
                     articleBodyStyles.imageCaption,
                     markdownStyles.imageCaption,

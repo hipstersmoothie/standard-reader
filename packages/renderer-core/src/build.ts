@@ -213,7 +213,14 @@ function markDropCap(nodes: Array<BlockNode>): void {
       candidate.type === "paragraph" &&
       candidate.text.plaintext.trim().length > 0,
   );
-  if (node && node.type === "paragraph") node.dropCap = true;
+  // A large first letter only sits right in text that starts at the margin.
+  if (
+    node?.type === "paragraph" &&
+    node.alignment !== "center" &&
+    node.alignment !== "right"
+  ) {
+    node.dropCap = true;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +283,9 @@ function leafletListNode(
     : { type: "bulletList", items };
 }
 
+const aligned = ({ alignment }: LeafletRenderableBlock) =>
+  alignment ? { alignment } : {};
+
 function leafletToNode(
   block: LeafletRenderableBlock,
   ctx: BuildContext,
@@ -290,6 +300,7 @@ function leafletToNode(
               plaintext: block.block.plaintext,
               facets: block.block.facets,
             },
+            ...aligned(block),
           }
         : null;
     }
@@ -302,6 +313,7 @@ function leafletToNode(
               plaintext: block.block.plaintext,
               facets: block.block.facets,
             },
+            ...aligned(block),
           }
         : null;
     }
@@ -311,6 +323,7 @@ function leafletToNode(
         paragraphs: [
           { plaintext: block.block.plaintext, facets: block.block.facets },
         ],
+        ...aligned(block),
       };
     }
     case "horizontalRule": {
@@ -392,7 +405,9 @@ function leafletToNode(
     case "button": {
       const href = block.block.url?.trim();
       const text = block.block.text?.trim();
-      return href && text ? { type: "button", href, text } : null;
+      return href && text
+        ? { type: "button", href, text, ...aligned(block) }
+        : null;
     }
     case "poll": {
       const uri = block.block.pollRef?.uri;

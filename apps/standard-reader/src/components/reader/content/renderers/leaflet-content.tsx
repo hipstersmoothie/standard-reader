@@ -48,7 +48,11 @@ export function LeafletContentRenderer({
               blobContext={blobContext}
               codeHighlights={codeHighlights}
               articleUrl={articleUrl}
-              dropCap={index === firstTextIndex}
+              dropCap={
+                index === firstTextIndex &&
+                block.alignment !== "center" &&
+                block.alignment !== "right"
+              }
             />
           )}
         />

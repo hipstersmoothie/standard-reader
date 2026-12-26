@@ -6,7 +6,7 @@ import { createElement, useMemo } from "react";
 
 import type { HeadingOutlineEntry } from "#/lib/document/heading-outline";
 
-import { articleBodyStyles } from "./body-styles";
+import { articleBodyStyles, textAlignmentStyle } from "./body-styles";
 import {
   HeadingAnchorContext,
   HeadingAnchorRegistry,
@@ -28,7 +28,12 @@ export function HeadingAnchorProvider({
 }
 
 /** A `renderer-react` heading, carrying its outline anchor id when it has one. */
-export function ArticleHeading({ level, plaintext, children }: HeadingProps) {
+export function ArticleHeading({
+  level,
+  plaintext,
+  alignment,
+  children,
+}: HeadingProps) {
   const anchorId = useHeadingAnchorId(plaintext);
   return createElement(
     `h${Math.min(6, Math.max(1, level)).toString()}`,
@@ -37,6 +42,7 @@ export function ArticleHeading({ level, plaintext, children }: HeadingProps) {
       ...stylex.props(
         level <= 1 ? articleBodyStyles.heading1 : articleBodyStyles.heading2,
         anchorId != null && articleBodyStyles.headingAnchor,
+        textAlignmentStyle(alignment),
       ),
     },
     children,

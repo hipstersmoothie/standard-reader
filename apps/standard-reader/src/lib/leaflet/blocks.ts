@@ -1,6 +1,7 @@
 import { narrationImageLines } from "#/lib/document/structured-content/image";
 
 import type {
+  LeafletAlignment,
   LeafletBlockquoteBlock,
   LeafletCanvasFrame,
   LeafletCanvasPlacement,
@@ -328,6 +329,15 @@ function appendReferencedPageBlocks(
   }
 }
 
+/** Records write the token with its lexicon's name or without. */
+function alignmentOf(entry: unknown): LeafletAlignment | undefined {
+  if (!isRecord(entry) || typeof entry.alignment !== "string") return undefined;
+  if (entry.alignment.endsWith("#textAlignCenter")) return "center";
+  if (entry.alignment.endsWith("#textAlignRight")) return "right";
+  if (entry.alignment.endsWith("#textAlignJustify")) return "justify";
+  return undefined;
+}
+
 function resolvePageBlocks(
   page: unknown,
   pagesById: Map<string, unknown>,
@@ -340,7 +350,9 @@ function resolvePageBlocks(
   const result: Array<LeafletRenderableBlock> = [];
   for (const entry of blocks) {
     const inner = unwrapPageBlock(entry);
-    if (inner) appendEntryBlocks(inner, pagesById, visiting, result);
+    if (inner) {
+      appendEntryBlocks(inner, pagesById, visiting, result, alignmentOf(entry));
+    }
   }
   return result;
 }
@@ -385,6 +397,7 @@ function appendEntryBlocks(
   pagesById: Map<string, unknown>,
   visiting: Set<string>,
   result: Array<LeafletRenderableBlock>,
+  alignment?: LeafletAlignment,
 ): void {
   if (inner.$type === LEAFLET_BLOCK.page) {
     const pageId = typeof inner.id === "string" ? inner.id : null;
@@ -403,7 +416,7 @@ function appendEntryBlocks(
   }
 
   const parsed = asRenderableBlock(inner);
-  if (parsed) result.push(parsed);
+  if (parsed) result.push(alignment ? { ...parsed, alignment } : parsed);
 }
 
 function finiteNumber(value: unknown): number | undefined {
