@@ -7,6 +7,8 @@ export type {
   RendererOptions,
   ImageUrlResolver,
   AspectRatio,
+  ImageVariant,
+  TextAlignment,
 } from "@standard-reader/renderer-core";
 
 /** A single cell in a rendered table (children are already-rendered content). */

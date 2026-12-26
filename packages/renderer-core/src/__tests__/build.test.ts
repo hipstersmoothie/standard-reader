@@ -55,6 +55,15 @@ const lf = {
   }),
 };
 
+const alignedEntry = (
+  block: Record<string, unknown>,
+  alignment: string,
+): Record<string, unknown> => ({
+  $type: "pub.leaflet.pages.linearDocument#block",
+  block,
+  alignment,
+});
+
 function facet(byteStart: number, byteEnd: number, ...features: Array<object>) {
   return { index: { byteStart, byteEnd }, features };
 }
@@ -96,6 +105,105 @@ describe("buildRenderTree — leaflet", () => {
       )}/bafycid@png`,
     );
     expect(image.alt).toBe("Alt");
+  });
+
+  it("keeps an image from being zoomable only when it says so", () => {
+    const tree = build(
+      leafletDoc([
+        { ...lf.image("bafystill"), zoomable: false },
+        { ...lf.image("bafyopens"), zoomable: true },
+        lf.image("bafyunsaid"),
+      ]),
+    );
+    const images = tree.children as Array<
+      Extract<BlockNode, { type: "image" }>
+    >;
+    expect(images.map((image) => image.zoomable)).toEqual([
+      false,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("reads an image's caption, shape and variants", () => {
+    const tree = build(
+      leafletDoc([
+        {
+          ...lf.image("bafynarrow", "Alt"),
+          aspectRatio: { width: 400, height: 500 },
+          caption: { plaintext: " A caption " },
+          variants: [
+            {
+              minWidth: 900,
+              image: lf.image("bafylate").image,
+              aspectRatio: { width: 2, height: 1 },
+            },
+            // A second for the same width, and ones without a width: left out.
+            { minWidth: 900, image: lf.image("bafysecond").image },
+            { image: lf.image("bafynowhere").image },
+            { minWidth: "wide", image: lf.image("bafyword").image },
+            // No image or usable shape of its own: the block's.
+            { minWidth: 480, aspectRatio: { width: 0, height: 1 } },
+            // Its own image and no shape: drawn whole.
+            { minWidth: 640, image: lf.image("bafywhole").image },
+          ],
+        },
+      ]),
+    );
+    const image = tree.children[0] as Extract<BlockNode, { type: "image" }>;
+    const cdn = (cid: string) =>
+      `https://cdn.bsky.app/img/feed_fullsize/plain/${encodeURIComponent(
+        AUTHOR,
+      )}/${cid}@png`;
+
+    expect(image.caption).toBe("A caption");
+    expect(image.aspectRatio).toBe(0.8);
+    expect(image.crop).toBe(true);
+    expect(image.variants).toEqual([
+      { minWidth: 480, src: cdn("bafynarrow"), aspectRatio: 0.8 },
+      { minWidth: 640, src: cdn("bafywhole") },
+      { minWidth: 900, src: cdn("bafylate"), aspectRatio: 2 },
+    ]);
+  });
+
+  it("keeps how a page aligns its text, but not a list or an image", () => {
+    const token = "pub.leaflet.pages.linearDocument#textAlign";
+    const tree = build(
+      leafletDoc([
+        alignedEntry(lf.text("Centred"), `lex:${token}Center`),
+        alignedEntry(lf.header("Right"), "#textAlignRight"),
+        alignedEntry(lf.text("Justified"), `lex:${token}Justify`),
+        alignedEntry(lf.text("Left"), `lex:${token}Left`),
+        alignedEntry(lf.text("Unknown"), "sideways"),
+        alignedEntry(lf.unorderedList(["Item"]), `lex:${token}Center`),
+        alignedEntry(lf.image("bafycid"), `lex:${token}Center`),
+      ]),
+      { dropCap: true },
+    );
+
+    expect(
+      tree.children.map((node) =>
+        "alignment" in node ? node.alignment : undefined,
+      ),
+    ).toEqual([
+      "center",
+      "right",
+      "justify",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    // Centred text gets no drop cap.
+    expect(tree.children[0]).toMatchObject({ dropCap: false });
+  });
+
+  it("leaves an image without them as it was", () => {
+    const tree = build(leafletDoc([lf.image("bafycid", "Alt")]));
+    const image = tree.children[0] as Extract<BlockNode, { type: "image" }>;
+    expect(image.caption).toBeUndefined();
+    expect(image.crop).toBeUndefined();
+    expect(image.variants).toBeUndefined();
   });
 
   it("builds blob image URLs on a custom image CDN", () => {

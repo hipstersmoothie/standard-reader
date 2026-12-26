@@ -5,15 +5,22 @@ import {
   DisclosurePanel,
   DisclosureTitle,
 } from "@standard-reader/design-system/disclosure";
+import * as stylex from "@stylexjs/stylex";
 import { use } from "react";
 
 import { normalizeImageAlt } from "#/lib/document/structured-content/image";
 import { leafletPageEmbedLabel, leafletWebsiteSrc } from "#/lib/leaflet/blocks";
-import { leafletImageAspectRatio, leafletImageUrl } from "#/lib/leaflet/image";
+import {
+  leafletImageAspectRatio,
+  leafletImageCaption,
+  leafletImageIsCropped,
+  leafletImageUrl,
+  leafletImageVariants,
+} from "#/lib/leaflet/image";
 import type { LeafletRenderableBlock } from "#/lib/leaflet/types";
 import type { CodeHighlightsByScheme } from "#/lib/theme";
 
-import { articleBodyStyles } from "../body-styles";
+import { articleBodyStyles, textAlignmentStyle } from "../body-styles";
 import type { ContentBlobContext } from "../types";
 import { LeafletButtonBlockView } from "./leaflet-button";
 import { LeafletBlockList } from "./leaflet-canvas";
@@ -43,14 +50,7 @@ import { ImageFigureView } from "./shared/image-figure";
 import { UnknownBlockView } from "./shared/unknown-block";
 import { StructuredWebsiteView } from "./structured-views";
 
-export function LeafletBlockView({
-  block,
-  blobContext,
-  codeHighlights,
-  articleUrl,
-  dropCap = false,
-  embedded = false,
-}: {
+interface LeafletBlockViewProps {
   block: LeafletRenderableBlock;
   blobContext?: ContentBlobContext;
   codeHighlights?: CodeHighlightsByScheme;
@@ -58,7 +58,29 @@ export function LeafletBlockView({
   articleUrl?: string | null;
   dropCap?: boolean;
   embedded?: boolean;
-}) {
+}
+
+const ALIGNED = new Set(["text", "header", "blockquote", "button"]);
+
+export function LeafletBlockView(props: LeafletBlockViewProps) {
+  const { alignment, kind } = props.block;
+  const view = <LeafletBlockContent {...props} />;
+
+  return alignment && ALIGNED.has(kind) ? (
+    <div {...stylex.props(textAlignmentStyle(alignment))}>{view}</div>
+  ) : (
+    view
+  );
+}
+
+function LeafletBlockContent({
+  block,
+  blobContext,
+  codeHighlights,
+  articleUrl,
+  dropCap = false,
+  embedded = false,
+}: LeafletBlockViewProps) {
   const canvas = use(LeafletCanvasContext);
   switch (block.kind) {
     case "text": {
@@ -121,13 +143,23 @@ export function LeafletBlockView({
       if (!blobContext) return null;
       const src = leafletImageUrl(block.block, blobContext.authorDid);
       if (!src) return null;
+      const variants = leafletImageVariants(block.block).flatMap(
+        ({ image, ...variant }) => {
+          const address = leafletImageUrl({ image }, blobContext.authorDid);
+          return address ? [{ ...variant, src: address }] : [];
+        },
+      );
       return (
         <ImageFigureView
           src={src}
           alt={normalizeImageAlt(block.block.alt)}
+          caption={leafletImageCaption(block.block)}
           aspectRatio={leafletImageAspectRatio(block.block)}
+          crop={leafletImageIsCropped(block.block)}
+          variants={variants}
           fullBleed={block.block.fullBleed}
-          lightboxEnabled
+          uncappedHeight={block.block.uncappedHeight === true}
+          lightboxEnabled={block.block.zoomable !== false}
           fit="natural"
           canvas={canvas}
         />

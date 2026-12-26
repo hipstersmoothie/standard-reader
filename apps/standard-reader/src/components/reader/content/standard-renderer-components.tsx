@@ -40,7 +40,7 @@ import type { ArticleDetail } from "#/integrations/tanstack-query/api-publicatio
 import { sanitizeArticleHtml } from "#/lib/markdown/sanitize-html";
 import type { CodeHighlightsByScheme } from "#/lib/theme";
 
-import { articleBodyStyles } from "./body-styles";
+import { articleBodyStyles, textAlignmentStyle } from "./body-styles";
 import { ArticleHeading } from "./heading-anchors";
 import { LeafletPollBlockView } from "./renderers/leaflet-poll";
 import { LeafletSeparatorView } from "./renderers/leaflet-separator";
@@ -101,19 +101,25 @@ export function buildStandardReaderComponents({
         <FacetedPlaintext plaintext={plaintext} facets={facets} />
       ),
       Root: ({ children }: RootProps) => <div dir="auto">{children}</div>,
-      Paragraph: ({ children, dropCap }: ParagraphProps) => (
+      Paragraph: ({ children, dropCap, alignment }: ParagraphProps) => (
         <p
           {...stylex.props(
             articleBodyStyles.paragraph,
             dropCap && articleBodyStyles.dropCapParagraph,
+            textAlignmentStyle(alignment),
           )}
         >
           {children}
         </p>
       ),
       Heading: ArticleHeading,
-      Blockquote: ({ children }: BlockquoteProps) => (
-        <blockquote {...stylex.props(articleBodyStyles.pullquote)}>
+      Blockquote: ({ alignment, children }: BlockquoteProps) => (
+        <blockquote
+          {...stylex.props(
+            articleBodyStyles.pullquote,
+            textAlignmentStyle(alignment),
+          )}
+        >
           {children}
         </blockquote>
       ),
@@ -184,14 +190,27 @@ export function buildStandardReaderComponents({
           codeHighlights={codeHighlights}
         />
       ),
-      Image: ({ src, alt, aspectRatio, caption, fullBleed }: ImageProps) => (
+      Image: ({
+        src,
+        alt,
+        aspectRatio,
+        caption,
+        fullBleed,
+        uncappedHeight,
+        zoomable,
+        crop,
+        variants,
+      }: ImageProps) => (
         <ImageFigureView
           src={src}
           alt={alt}
           caption={caption}
           aspectRatio={aspectRatio}
+          crop={crop}
+          variants={variants}
           fullBleed={fullBleed}
-          lightboxEnabled
+          uncappedHeight={uncappedHeight}
+          lightboxEnabled={zoomable !== false}
           fit="natural"
         />
       ),

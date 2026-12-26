@@ -27,8 +27,14 @@ import {
   leafletDrawingGeometry,
 } from "./leaflet/drawing.js";
 import { collectLeafletFootnotes } from "./leaflet/footnotes.js";
-import { leafletImageAspectRatio } from "./leaflet/image.js";
+import {
+  leafletImageAspectRatio,
+  leafletImageCaption,
+  leafletImageIsCropped,
+  leafletImageVariants,
+} from "./leaflet/image.js";
 import type {
+  LeafletImageBlock,
   LeafletImageGalleryBlock,
   LeafletListItem,
   LeafletRenderableBlock,
@@ -39,6 +45,7 @@ import type {
   DocumentTree,
   FootnoteEntry,
   ImageSource,
+  ImageVariant,
   ListItem,
   RichText,
   TableRow,
@@ -213,7 +220,14 @@ function markDropCap(nodes: Array<BlockNode>): void {
       candidate.type === "paragraph" &&
       candidate.text.plaintext.trim().length > 0,
   );
-  if (node && node.type === "paragraph") node.dropCap = true;
+  // A large first letter only sits right in text that starts at the margin.
+  if (
+    node?.type === "paragraph" &&
+    node.alignment !== "center" &&
+    node.alignment !== "right"
+  ) {
+    node.dropCap = true;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +290,26 @@ function leafletListNode(
     : { type: "bulletList", items };
 }
 
+/** A Leaflet image's variants as nodes: those whose image has an address. */
+function leafletVariantNodes(
+  block: LeafletImageBlock,
+  ctx: BuildContext,
+): Array<ImageVariant> | undefined {
+  const variants = leafletImageVariants(block).flatMap(
+    ({ image, ...variant }): Array<ImageVariant> => {
+      const src = ctx.resolveImageUrl({
+        blob: image,
+        authorDid: ctx.authorDid,
+      });
+      return src ? [{ ...variant, src }] : [];
+    },
+  );
+  return variants.length > 0 ? variants : undefined;
+}
+
+const aligned = ({ alignment }: LeafletRenderableBlock) =>
+  alignment ? { alignment } : {};
+
 function leafletToNode(
   block: LeafletRenderableBlock,
   ctx: BuildContext,
@@ -290,6 +324,7 @@ function leafletToNode(
               plaintext: block.block.plaintext,
               facets: block.block.facets,
             },
+            ...aligned(block),
           }
         : null;
     }
@@ -302,6 +337,7 @@ function leafletToNode(
               plaintext: block.block.plaintext,
               facets: block.block.facets,
             },
+            ...aligned(block),
           }
         : null;
     }
@@ -311,6 +347,7 @@ function leafletToNode(
         paragraphs: [
           { plaintext: block.block.plaintext, facets: block.block.facets },
         ],
+        ...aligned(block),
       };
     }
     case "horizontalRule": {
@@ -343,6 +380,11 @@ function leafletToNode(
         alt: block.block.alt?.trim() || "",
         aspectRatio: leafletImageAspectRatio(block.block),
         fullBleed: block.block.fullBleed,
+        uncappedHeight: block.block.uncappedHeight === true ? true : undefined,
+        zoomable: block.block.zoomable === false ? false : undefined,
+        caption: leafletImageCaption(block.block),
+        crop: leafletImageIsCropped(block.block) ? true : undefined,
+        variants: leafletVariantNodes(block.block, ctx),
         source: imageSource(
           block.block.image,
           undefined,
@@ -392,7 +434,9 @@ function leafletToNode(
     case "button": {
       const href = block.block.url?.trim();
       const text = block.block.text?.trim();
-      return href && text ? { type: "button", href, text } : null;
+      return href && text
+        ? { type: "button", href, text, ...aligned(block) }
+        : null;
     }
     case "poll": {
       const uri = block.block.pollRef?.uri;

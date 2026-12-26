@@ -60,6 +60,18 @@ export type InlineNode =
     };
 
 /**
+ * Another rendering of an image, for a figure wider than the image's own
+ * fields are for. It applies once the figure (the element the image fills) is
+ * at least `minWidth` CSS pixels wide. The widest variant that applies is the one drawn.
+ */
+export interface ImageVariant {
+  minWidth: number;
+  src: string;
+  /** The shape it covers, cropped to fit. Without one it is drawn whole. */
+  aspectRatio?: AspectRatio;
+}
+
+/**
  * The image's source as it appeared in the record, carried alongside the
  * resolved `src` URL.
  *
@@ -106,10 +118,27 @@ export interface TaskItem {
   runs: Array<RichText>;
 }
 
+/** Where a block's text sits, when that isn't the start. */
+export type TextAlignment = "center" | "right" | "justify";
+
 export type BlockNode =
-  | { type: "paragraph"; text: RichText; dropCap: boolean }
-  | { type: "heading"; level: number; text: RichText }
-  | { type: "blockquote"; paragraphs: Array<RichText> }
+  | {
+      type: "paragraph";
+      text: RichText;
+      dropCap: boolean;
+      alignment?: TextAlignment;
+    }
+  | {
+      type: "heading";
+      level: number;
+      text: RichText;
+      alignment?: TextAlignment;
+    }
+  | {
+      type: "blockquote";
+      paragraphs: Array<RichText>;
+      alignment?: TextAlignment;
+    }
   | {
       type: "callout";
       text: RichText;
@@ -160,7 +189,15 @@ export type BlockNode =
       alt: string;
       aspectRatio?: AspectRatio;
       fullBleed?: boolean;
+      /** The image asks not to have its height limited. */
+      uncappedHeight?: boolean;
+      /** `false` when the image isn't one to open larger. */
+      zoomable?: boolean;
       caption?: string;
+      /** Whether to crop the image to `aspectRatio`, not only lay it out by it. */
+      crop?: boolean;
+      /** Renderings for a wider figure, narrowest first: see `ImageVariant`. */
+      variants?: Array<ImageVariant>;
       /** Original record-level source, for format-to-format conversion. */
       source?: ImageSource;
     }

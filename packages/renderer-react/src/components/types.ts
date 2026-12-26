@@ -1,7 +1,12 @@
 import type { CalloutKind } from "@standard-reader/renderer-core";
 import type { ComponentType, ReactNode } from "react";
 
-import type { AspectRatio, TableRow } from "../types";
+import type {
+  AspectRatio,
+  ImageVariant,
+  TableRow,
+  TextAlignment,
+} from "../types";
 
 /**
  * Components come in two categories:
@@ -81,6 +86,8 @@ export interface ParagraphProps {
   children: ReactNode;
   /** True for the body's first paragraph when drop caps are enabled. */
   dropCap?: boolean;
+  /** Set when the text doesn't sit at the start. */
+  alignment?: TextAlignment;
 }
 
 export interface HeadingProps {
@@ -91,10 +98,14 @@ export interface HeadingProps {
    * outline entry without walking `children`.
    */
   plaintext: string;
+  /** Set when the text doesn't sit at the start. */
+  alignment?: TextAlignment;
   children: ReactNode;
 }
 
 export interface BlockquoteProps {
+  /** Set when the text doesn't sit at the start. */
+  alignment?: TextAlignment;
   /** One rendered paragraph per quoted line. */
   children: ReactNode;
 }
@@ -150,8 +161,21 @@ export interface ImageProps {
   aspectRatio?: AspectRatio;
   /** Leaflet full-bleed images request edge-to-edge layout. */
   fullBleed?: boolean;
-  /** Optional caption (defaults to the alt text where the platform uses it). */
+  /** The image asks not to have its height limited. */
+  uncappedHeight?: boolean;
+  /** `false` when the image isn't one to open larger. */
+  zoomable?: boolean;
+  /** Optional caption, for formats that carry one apart from the alt text. */
   caption?: string;
+  /** Whether to crop the image to `aspectRatio`, not only lay it out by it. */
+  crop?: boolean;
+  /**
+   * Renderings for a wider figure, narrowest first. One applies once the
+   * figure is at least its `minWidth` CSS pixels wide (or the renderer's own
+   * threshold for its `size`), and the widest that applies is the one to
+   * draw. `src` and `aspectRatio` are for the figure at its narrowest.
+   */
+  variants?: Array<ImageVariant>;
 }
 
 export interface IframeProps {

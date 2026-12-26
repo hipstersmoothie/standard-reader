@@ -4,6 +4,7 @@ import { useResolveImageSrc } from "@standard-reader/design-system/image-source"
 import { uiColor } from "@standard-reader/design-system/theme/color.stylex";
 import { radius } from "@standard-reader/design-system/theme/radius.stylex";
 import { verticalSpace } from "@standard-reader/design-system/theme/semantic-spacing.stylex";
+import { spacing } from "@standard-reader/design-system/theme/spacing.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { useRouterState } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode, RefObject } from "react";
@@ -272,6 +273,8 @@ const styles = stylex.create({
     "--pub-page-border-width": "1px",
     "--pub-page-content-bottom": verticalSpace["10xl"],
     "--pub-page-content-top": verticalSpace["8xl"],
+    // A full-bleed image stops at the card: the article's column and its padding.
+    "--pub-page-full-bleed": `calc(100% + 2 * ${spacing["6"]})`,
     "--pub-page-inset": verticalSpace["10xl"],
     // Narrower than the 1320px reading shell so the canvas frames the page on
     // desktop instead of being squeezed to a sliver at the very edges.

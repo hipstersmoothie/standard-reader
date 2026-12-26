@@ -1,7 +1,11 @@
 import { createElement } from "react";
 
 import { DefaultFacetText } from "../render/faceted-text";
+import type { TextAlignment } from "../types";
 import type { RendererComponents } from "./types";
+
+const textAlign = (alignment?: TextAlignment) =>
+  alignment && { textAlign: alignment };
 
 /**
  * The default, unstyled component registry: semantic HTML with no class names,
@@ -42,12 +46,20 @@ export const defaultComponents: RendererComponents = {
 
     // Blocks
     Root: ({ children }) => <div dir="auto">{children}</div>,
-    Paragraph: ({ children, dropCap }) => (
-      <p data-drop-cap={dropCap || undefined}>{children}</p>
+    Paragraph: ({ children, dropCap, alignment }) => (
+      <p data-drop-cap={dropCap || undefined} style={textAlign(alignment)}>
+        {children}
+      </p>
     ),
-    Heading: ({ level, children }) =>
-      createElement(`h${Math.min(6, Math.max(1, level))}`, null, children),
-    Blockquote: ({ children }) => <blockquote>{children}</blockquote>,
+    Heading: ({ level, alignment, children }) =>
+      createElement(
+        `h${Math.min(6, Math.max(1, level))}`,
+        { style: textAlign(alignment) },
+        children,
+      ),
+    Blockquote: ({ alignment, children }) => (
+      <blockquote style={textAlign(alignment)}>{children}</blockquote>
+    ),
     Callout: ({ emoji, children }) => (
       <aside role="note">
         {emoji ? <span aria-hidden="true">{emoji} </span> : null}
@@ -84,9 +96,17 @@ export const defaultComponents: RendererComponents = {
         </code>
       </pre>
     ),
-    Image: ({ src, alt, caption }) => (
+    // Headless default: the image at its narrowest. Its `variants` are for a
+    // renderer that knows how wide its figures are.
+    Image: ({ src, alt, caption, aspectRatio, crop }) => (
       <figure>
-        <img src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" />
+        <img
+          src={src}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          style={crop ? { aspectRatio, objectFit: "cover" } : undefined}
+        />
         {caption ? <figcaption>{caption}</figcaption> : null}
       </figure>
     ),

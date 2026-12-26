@@ -15,6 +15,7 @@ import {
   fontSize,
   fontWeight,
 } from "@standard-reader/design-system/theme/typography.stylex";
+import type { TextAlignment } from "@standard-reader/renderer-core";
 import * as stylex from "@stylexjs/stylex";
 import type { CSSProperties } from "react";
 
@@ -58,6 +59,12 @@ const READING_SIZE_PULLQUOTE = "1.6875rem";
 /** Atkinson, stated literally — see `bodyFontSans`. */
 const READING_SANS_STACK =
   "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible Next Fallback: -apple-system', 'Atkinson Hyperlegible Next Fallback: Arial', system-ui, -apple-system, sans-serif";
+
+/**
+ * The article view says how wide a full-bleed image is. Anywhere else it runs out through
+ * the column's own padding.
+ */
+const FULL_BLEED_WIDTH = `var(--article-full-bleed, calc(100% + 2 * ${spacing["6"]}))`;
 
 export const articleBodyStyles = stylex.create({
   body: {
@@ -446,6 +453,9 @@ export const articleBodyStyles = stylex.create({
   alignRight: {
     textAlign: "end",
   },
+  alignJustify: {
+    textAlign: "justify",
+  },
   imageDiff: {
     borderRadius: radius.md,
     overflow: "hidden",
@@ -573,10 +583,14 @@ export const articleBodyStyles = stylex.create({
     width: "100%",
   },
   imageFullBleed: {
-    marginInlineEnd: `calc(-1 * ${spacing["6"]})`,
-    marginInlineStart: `calc(-1 * ${spacing["6"]})`,
+    marginInlineEnd: `calc((100% - ${FULL_BLEED_WIDTH}) / 2)`,
+    marginInlineStart: `calc((100% - ${FULL_BLEED_WIDTH}) / 2)`,
     maxWidth: "none",
-    width: `calc(100% + 2 * ${spacing["6"]})`,
+    width: FULL_BLEED_WIDTH,
+  },
+  imageFullBleedCaption: {
+    paddingInlineEnd: spacing["6"],
+    paddingInlineStart: spacing["6"],
   },
   imageCaption: {
     color: uiColor.text1,
@@ -732,6 +746,7 @@ export const articleBodyStyles = stylex.create({
     marginTop: spacing["0"],
   },
   pageEmbedPanelContent: {
+    "--article-full-bleed": `calc(100% + 2 * ${spacing["4"]})`,
     gap: gap.sm,
     color: uiColor.text2,
     display: "flex",
@@ -1001,4 +1016,21 @@ export function readingDropCapStyleProps(
 
 export function articleMeasureStyle(preference: ReadingTypographyPreference) {
   return articleMeasureStyles[preference.measure];
+}
+
+export function textAlignmentStyle(alignment?: TextAlignment) {
+  switch (alignment) {
+    case "center": {
+      return articleBodyStyles.alignCenter;
+    }
+    case "right": {
+      return articleBodyStyles.alignRight;
+    }
+    case "justify": {
+      return articleBodyStyles.alignJustify;
+    }
+    default: {
+      return null;
+    }
+  }
 }
