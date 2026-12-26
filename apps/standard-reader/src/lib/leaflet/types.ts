@@ -364,7 +364,11 @@ type LeafletBlockVariant =
  */
 export type LeafletRenderableBlock = LeafletBlockVariant & {
   canvas?: LeafletCanvasPlacement;
+  /** How a linear page aligns the block. Absent for the default, the start. */
+  alignment?: LeafletAlignment;
 };
+
+export type LeafletAlignment = "center" | "right" | "justify";
 
 export interface LeafletPageBlock {
   $type?: string;

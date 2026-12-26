@@ -106,10 +106,27 @@ export interface TaskItem {
   runs: Array<RichText>;
 }
 
+/** Where a block's text sits, when that isn't the start. */
+export type TextAlignment = "center" | "right" | "justify";
+
 export type BlockNode =
-  | { type: "paragraph"; text: RichText; dropCap: boolean }
-  | { type: "heading"; level: number; text: RichText }
-  | { type: "blockquote"; paragraphs: Array<RichText> }
+  | {
+      type: "paragraph";
+      text: RichText;
+      dropCap: boolean;
+      alignment?: TextAlignment;
+    }
+  | {
+      type: "heading";
+      level: number;
+      text: RichText;
+      alignment?: TextAlignment;
+    }
+  | {
+      type: "blockquote";
+      paragraphs: Array<RichText>;
+      alignment?: TextAlignment;
+    }
   | {
       type: "callout";
       text: RichText;

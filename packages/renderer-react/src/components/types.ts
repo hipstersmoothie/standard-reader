@@ -1,7 +1,7 @@
 import type { CalloutKind } from "@standard-reader/renderer-core";
 import type { ComponentType, ReactNode } from "react";
 
-import type { AspectRatio, TableRow } from "../types";
+import type { AspectRatio, TableRow, TextAlignment } from "../types";
 
 /**
  * Components come in two categories:
@@ -81,6 +81,8 @@ export interface ParagraphProps {
   children: ReactNode;
   /** True for the body's first paragraph when drop caps are enabled. */
   dropCap?: boolean;
+  /** Set when the text doesn't sit at the start. */
+  alignment?: TextAlignment;
 }
 
 export interface HeadingProps {
@@ -91,10 +93,14 @@ export interface HeadingProps {
    * outline entry without walking `children`.
    */
   plaintext: string;
+  /** Set when the text doesn't sit at the start. */
+  alignment?: TextAlignment;
   children: ReactNode;
 }
 
 export interface BlockquoteProps {
+  /** Set when the text doesn't sit at the start. */
+  alignment?: TextAlignment;
   /** One rendered paragraph per quoted line. */
   children: ReactNode;
 }
@@ -150,7 +156,7 @@ export interface ImageProps {
   aspectRatio?: AspectRatio;
   /** Leaflet full-bleed images request edge-to-edge layout. */
   fullBleed?: boolean;
-  /** Optional caption (defaults to the alt text where the platform uses it). */
+  /** Optional caption, for formats that carry one apart from the alt text. */
   caption?: string;
 }
 

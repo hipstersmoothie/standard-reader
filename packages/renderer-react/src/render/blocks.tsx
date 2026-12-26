@@ -60,7 +60,7 @@ function RenderBlock({ node }: { node: BlockNode }) {
   switch (node.type) {
     case "paragraph": {
       return (
-        <shared.Paragraph dropCap={node.dropCap}>
+        <shared.Paragraph dropCap={node.dropCap} alignment={node.alignment}>
           <shared.FacetText
             plaintext={node.text.plaintext}
             facets={node.text.facets}
@@ -70,7 +70,11 @@ function RenderBlock({ node }: { node: BlockNode }) {
     }
     case "heading": {
       return (
-        <shared.Heading level={node.level} plaintext={node.text.plaintext}>
+        <shared.Heading
+          level={node.level}
+          plaintext={node.text.plaintext}
+          alignment={node.alignment}
+        >
           <shared.FacetText
             plaintext={node.text.plaintext}
             facets={node.text.facets}
@@ -80,7 +84,7 @@ function RenderBlock({ node }: { node: BlockNode }) {
     }
     case "blockquote": {
       return (
-        <shared.Blockquote>
+        <shared.Blockquote alignment={node.alignment}>
           {node.paragraphs.map((text, index) => (
             <shared.Paragraph key={index}>
               <shared.FacetText
