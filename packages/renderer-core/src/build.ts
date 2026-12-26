@@ -27,8 +27,14 @@ import {
   leafletDrawingGeometry,
 } from "./leaflet/drawing.js";
 import { collectLeafletFootnotes } from "./leaflet/footnotes.js";
-import { leafletImageAspectRatio } from "./leaflet/image.js";
+import {
+  leafletImageAspectRatio,
+  leafletImageCaption,
+  leafletImageIsCropped,
+  leafletImageVariants,
+} from "./leaflet/image.js";
 import type {
+  LeafletImageBlock,
   LeafletImageGalleryBlock,
   LeafletListItem,
   LeafletRenderableBlock,
@@ -39,6 +45,7 @@ import type {
   DocumentTree,
   FootnoteEntry,
   ImageSource,
+  ImageVariant,
   ListItem,
   RichText,
   TableRow,
@@ -283,6 +290,23 @@ function leafletListNode(
     : { type: "bulletList", items };
 }
 
+/** A Leaflet image's variants as nodes: those whose image has an address. */
+function leafletVariantNodes(
+  block: LeafletImageBlock,
+  ctx: BuildContext,
+): Array<ImageVariant> | undefined {
+  const variants = leafletImageVariants(block).flatMap(
+    ({ image, ...variant }): Array<ImageVariant> => {
+      const src = ctx.resolveImageUrl({
+        blob: image,
+        authorDid: ctx.authorDid,
+      });
+      return src ? [{ ...variant, src }] : [];
+    },
+  );
+  return variants.length > 0 ? variants : undefined;
+}
+
 const aligned = ({ alignment }: LeafletRenderableBlock) =>
   alignment ? { alignment } : {};
 
@@ -356,6 +380,11 @@ function leafletToNode(
         alt: block.block.alt?.trim() || "",
         aspectRatio: leafletImageAspectRatio(block.block),
         fullBleed: block.block.fullBleed,
+        uncappedHeight: block.block.uncappedHeight === true ? true : undefined,
+        zoomable: block.block.zoomable === false ? false : undefined,
+        caption: leafletImageCaption(block.block),
+        crop: leafletImageIsCropped(block.block) ? true : undefined,
+        variants: leafletVariantNodes(block.block, ctx),
         source: imageSource(
           block.block.image,
           undefined,

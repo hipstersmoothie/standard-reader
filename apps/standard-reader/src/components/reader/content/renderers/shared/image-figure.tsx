@@ -14,7 +14,7 @@ import {
 import { radius } from "@standard-reader/design-system/theme/radius.stylex";
 import { spacing } from "@standard-reader/design-system/theme/spacing.stylex";
 import * as stylex from "@stylexjs/stylex";
-import { use, useState } from "react";
+import { use, useId, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { normalizeImageAlt } from "#/lib/document/structured-content/image";
@@ -27,7 +27,64 @@ import { canvasBlockStyles } from "../leaflet-canvas-styles";
  *  lightbox's own image cap so inline and expanded sizing feel consistent. */
 const MAX_NATURAL_IMAGE_HEIGHT = "72vh";
 
+/** Another rendering of the image, for a figure at least so wide. */
+export interface ImageFigureVariant {
+  /** The narrowest figure, in CSS pixels, it is for. */
+  minWidth: number;
+  src: string;
+  /** Width ÷ height of the shape to cover. Without one it is drawn whole. */
+  aspectRatio?: number;
+}
+
+interface Rendition {
+  src: string;
+  aspectRatio: number;
+  crop: boolean;
+  /** The narrowest figure this is drawn in; 0 for the image's own fields. */
+  from: number;
+}
+
+/**
+ * The rules that show one rendition at a time, by the figure's width: each
+ * from its own threshold up to the next one's. They are written out for each
+ * figure because the thresholds are the document's, and a query's condition
+ * can't be a variable. Only integers and an id made here go into them.
+ */
+function renditionRules(id: string, renditions: Array<Rendition>): string {
+  return renditions
+    .map((rendition, index) => {
+      const selector = `[data-image-renditions=${id}] [data-rendition=r${index}]`;
+      const next = renditions[index + 1];
+      return [
+        index > 0 ? `${selector}{display:none}` : "",
+        index > 0
+          ? `@container (min-width:${rendition.from}px){${selector}{display:block}}`
+          : "",
+        next
+          ? `@container (min-width:${next.from}px){${selector}{display:none}}`
+          : "",
+      ].join("");
+    })
+    .join("");
+}
+
+/**
+ * Safari gives every copy of an SVG at one address the same light or dark
+ * colours, and takes them from a hidden copy if there is one. So a rendition
+ * that draws the same image as one before it has an address of its own.
+ */
+function renditionSrc(renditions: Array<Rendition>, index: number): string {
+  const { src, from } = renditions[index];
+  const repeated = renditions.findIndex((other) => other.src === src) < index;
+  if (!repeated || src.startsWith("data:")) return src;
+  return `${src}${src.includes("?") ? "&" : "?"}from=${from}`;
+}
+
 const styles = stylex.create({
+  /** The figure is what its renditions are chosen by the width of. */
+  container: {
+    containerType: "inline-size",
+  },
   imageButton: {
     padding: spacing["0"],
     borderWidth: 0,
@@ -50,10 +107,24 @@ const styles = stylex.create({
     maxWidth: "100%",
     width: "auto",
   }),
+  // An image that asks to be drawn at its whole height, however tall.
+  naturalImageUncapped: {
+    maxHeight: "none",
+  },
   // Fills the figure, however small the file is, within any limit on height.
   naturalImageFullBleed: {
     objectFit: "contain",
     width: "100%",
+  },
+  // The limit on height is put on the width, so that it keeps the shape.
+  croppedImage: (aspectRatio: number) => ({
+    aspectRatio: `${aspectRatio}`,
+    maxHeight: "none",
+    maxWidth: `min(100%, calc(${MAX_NATURAL_IMAGE_HEIGHT} * ${aspectRatio}))`,
+    objectFit: "cover",
+  }),
+  croppedImageUncapped: {
+    maxWidth: "100%",
   },
   naturalImageRounded: {
     borderRadius: radius.lg,
@@ -67,9 +138,12 @@ export function ImageFigureView({
   caption,
   aspectRatio = 16 / 9,
   fullBleed = false,
+  uncappedHeight = false,
   lightboxEnabled = false,
   fit = "cover",
   canvas = false,
+  crop = false,
+  variants,
 }: {
   src: string;
   alt?: string;
@@ -78,6 +152,9 @@ export function ImageFigureView({
   caption?: string;
   aspectRatio?: number;
   fullBleed?: boolean;
+  /** Lifts the `MAX_NATURAL_IMAGE_HEIGHT` cap: the image is as tall as its
+   *  width makes it. */
+  uncappedHeight?: boolean;
   lightboxEnabled?: boolean;
   /** "cover" crops to `aspectRatio` (for grids/carousels with a uniform
    *  layout); "natural" shows the image's real proportions capped by
@@ -87,6 +164,12 @@ export function ImageFigureView({
    *  (alt text stays on the image), and keeps the block's width as a cap once
    *  the canvas reflows. */
   canvas?: boolean;
+  /** With the "natural" fit, crops the image to `aspectRatio`, which is
+   *  otherwise only a guess at its shape until it loads. */
+  crop?: boolean;
+  /** Renderings for a wider figure, narrowest first. The widest one the
+   *  figure has room for is drawn in place of `src`. */
+  variants?: Array<ImageFigureVariant>;
 }) {
   const resolveImageSrc = useResolveImageSrc();
   const { t } = useLingui();
@@ -98,37 +181,83 @@ export function ImageFigureView({
   const canOpenLightbox = lightboxEnabled && !magazine;
   const transitionName = LIGHTBOX_IMAGE_TRANSITION_NAME;
   const natural = fit === "natural" && !magazine;
+  const renditionsId = `i${useId().replaceAll(/[^a-zA-Z0-9]/g, "")}`;
+  const [opened, setOpened] = useState(0);
 
-  const image = natural ? (
-    <div {...stylex.props(styles.naturalWrapper)}>
-      <img
-        alt={altText}
-        referrerPolicy="no-referrer"
-        src={resolveImageSrc(src)}
-        {...stylex.props(
-          styles.naturalImage(aspectRatio),
-          fullBleed && !canvas && styles.naturalImageFullBleed,
-          !fullBleed && styles.naturalImageRounded,
-          canvas && canvasBlockStyles.image,
-        )}
-      />
-    </div>
-  ) : (
-    <AspectRatio aspectRatio={aspectRatio} rounded={!fullBleed}>
-      <AspectRatioImage alt={altText} referrerPolicy="no-referrer" src={src} />
-    </AspectRatio>
-  );
+  // The image's own fields first, then each variant that starts wider than
+  // the one before it. A magazine page and a canvas lay images out themselves.
+  const renditions: Array<Rendition> = [{ src, aspectRatio, crop, from: 0 }];
+  for (const variant of magazine || canvas ? [] : (variants ?? [])) {
+    const from = variant.minWidth;
+    if (from > (renditions.at(-1)?.from ?? 0)) {
+      renditions.push({
+        src: variant.src,
+        aspectRatio: variant.aspectRatio ?? aspectRatio,
+        crop: variant.aspectRatio !== undefined,
+        from,
+      });
+    }
+  }
+  const responsive = renditions.length > 1;
+  const drawn = renditions.map((rendition, index) => ({
+    ...rendition,
+    src: renditionSrc(renditions, index),
+  }));
+
+  const draw = (rendition: Rendition) =>
+    natural ? (
+      <div {...stylex.props(styles.naturalWrapper)}>
+        <img
+          alt={altText}
+          // One that isn't shown is never fetched.
+          loading={responsive ? "lazy" : undefined}
+          referrerPolicy="no-referrer"
+          src={resolveImageSrc(rendition.src)}
+          {...stylex.props(
+            styles.naturalImage(rendition.aspectRatio),
+            fullBleed && !canvas && styles.naturalImageFullBleed,
+            uncappedHeight && styles.naturalImageUncapped,
+            rendition.crop && styles.croppedImage(rendition.aspectRatio),
+            rendition.crop && uncappedHeight && styles.croppedImageUncapped,
+            !fullBleed && styles.naturalImageRounded,
+            canvas && canvasBlockStyles.image,
+          )}
+        />
+      </div>
+    ) : (
+      <AspectRatio aspectRatio={rendition.aspectRatio} rounded={!fullBleed}>
+        <AspectRatioImage
+          alt={altText}
+          referrerPolicy="no-referrer"
+          src={rendition.src}
+        />
+      </AspectRatio>
+    );
+
+  const image = responsive
+    ? drawn.map((rendition, index) => (
+        // Hidden ones are `display: none`, so the alt text is read once.
+        <div key={rendition.from} data-rendition={`r${index}`}>
+          {draw(rendition)}
+        </div>
+      ))
+    : draw({ src, aspectRatio, crop, from: 0 });
 
   return (
     <figure
+      data-image-renditions={responsive ? renditionsId : undefined}
       {...stylex.props(
         articleBodyStyles.imageFigure,
         fullBleed && !magazine && !canvas
           ? articleBodyStyles.imageFullBleed
           : undefined,
         canvas && canvasBlockStyles.figure,
+        responsive && styles.container,
       )}
     >
+      {responsive ? (
+        <style>{renditionRules(renditionsId, renditions)}</style>
+      ) : null}
       {magazine ? (
         <img
           alt={altText}
@@ -141,8 +270,15 @@ export function ImageFigureView({
         <button
           aria-label={altText || t`Open image`}
           type="button"
-          onClick={() => {
-            flushSync(() => setTransitionActive(true));
+          onClick={(event) => {
+            // The lightbox opens the rendition that is on screen.
+            const shown = [
+              ...event.currentTarget.querySelectorAll("[data-rendition]"),
+            ].findIndex((element) => element.getClientRects().length > 0);
+            flushSync(() => {
+              setOpened(Math.max(shown, 0));
+              setTransitionActive(true);
+            });
             startLightboxViewTransition(() => setLightboxOpen(true));
           }}
           style={
@@ -172,7 +308,7 @@ export function ImageFigureView({
           alt={t`Image`}
           images={[
             {
-              src,
+              src: renditions[opened]?.src ?? src,
               alt: altText,
               transitionName: transitionActive ? transitionName : undefined,
             },

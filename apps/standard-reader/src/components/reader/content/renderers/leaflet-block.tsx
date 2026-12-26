@@ -10,7 +10,13 @@ import { use } from "react";
 
 import { normalizeImageAlt } from "#/lib/document/structured-content/image";
 import { leafletPageEmbedLabel, leafletWebsiteSrc } from "#/lib/leaflet/blocks";
-import { leafletImageAspectRatio, leafletImageUrl } from "#/lib/leaflet/image";
+import {
+  leafletImageAspectRatio,
+  leafletImageCaption,
+  leafletImageIsCropped,
+  leafletImageUrl,
+  leafletImageVariants,
+} from "#/lib/leaflet/image";
 import type { LeafletRenderableBlock } from "#/lib/leaflet/types";
 import type { CodeHighlightsByScheme } from "#/lib/theme";
 
@@ -137,13 +143,23 @@ function LeafletBlockContent({
       if (!blobContext) return null;
       const src = leafletImageUrl(block.block, blobContext.authorDid);
       if (!src) return null;
+      const variants = leafletImageVariants(block.block).flatMap(
+        ({ image, ...variant }) => {
+          const address = leafletImageUrl({ image }, blobContext.authorDid);
+          return address ? [{ ...variant, src: address }] : [];
+        },
+      );
       return (
         <ImageFigureView
           src={src}
           alt={normalizeImageAlt(block.block.alt)}
+          caption={leafletImageCaption(block.block)}
           aspectRatio={leafletImageAspectRatio(block.block)}
+          crop={leafletImageIsCropped(block.block)}
+          variants={variants}
           fullBleed={block.block.fullBleed}
-          lightboxEnabled
+          uncappedHeight={block.block.uncappedHeight === true}
+          lightboxEnabled={block.block.zoomable !== false}
           fit="natural"
           canvas={canvas}
         />

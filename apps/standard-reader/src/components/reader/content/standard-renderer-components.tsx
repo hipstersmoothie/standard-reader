@@ -190,14 +190,27 @@ export function buildStandardReaderComponents({
           codeHighlights={codeHighlights}
         />
       ),
-      Image: ({ src, alt, aspectRatio, caption, fullBleed }: ImageProps) => (
+      Image: ({
+        src,
+        alt,
+        aspectRatio,
+        caption,
+        fullBleed,
+        uncappedHeight,
+        zoomable,
+        crop,
+        variants,
+      }: ImageProps) => (
         <ImageFigureView
           src={src}
           alt={alt}
           caption={caption}
           aspectRatio={aspectRatio}
+          crop={crop}
+          variants={variants}
           fullBleed={fullBleed}
-          lightboxEnabled
+          uncappedHeight={uncappedHeight}
+          lightboxEnabled={zoomable !== false}
           fit="natural"
         />
       ),

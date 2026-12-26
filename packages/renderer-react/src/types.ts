@@ -7,6 +7,7 @@ export type {
   RendererOptions,
   ImageUrlResolver,
   AspectRatio,
+  ImageVariant,
   TextAlignment,
 } from "@standard-reader/renderer-core";
 

@@ -96,9 +96,17 @@ export const defaultComponents: RendererComponents = {
         </code>
       </pre>
     ),
-    Image: ({ src, alt, caption }) => (
+    // Headless default: the image at its narrowest. Its `variants` are for a
+    // renderer that knows how wide its figures are.
+    Image: ({ src, alt, caption, aspectRatio, crop }) => (
       <figure>
-        <img src={src} alt={alt} referrerPolicy="no-referrer" loading="lazy" />
+        <img
+          src={src}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          style={crop ? { aspectRatio, objectFit: "cover" } : undefined}
+        />
         {caption ? <figcaption>{caption}</figcaption> : null}
       </figure>
     ),

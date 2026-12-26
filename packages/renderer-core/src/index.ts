@@ -17,6 +17,7 @@ export type {
   CollectionImage,
   FootnoteEntry,
   ImageSource,
+  ImageVariant,
   TextAlignment,
 } from "./nodes.js";
 

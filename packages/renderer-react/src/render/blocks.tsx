@@ -164,7 +164,11 @@ function RenderBlock({ node }: { node: BlockNode }) {
           alt={node.alt}
           aspectRatio={node.aspectRatio}
           fullBleed={node.fullBleed}
+          uncappedHeight={node.uncappedHeight}
+          zoomable={node.zoomable}
           caption={node.caption}
+          crop={node.crop}
+          variants={node.variants}
         />
       );
     }

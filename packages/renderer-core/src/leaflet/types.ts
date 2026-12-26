@@ -113,8 +113,17 @@ export interface LeafletImageBlock {
   $type?: string;
   image?: unknown;
   alt?: string;
+  /** The shape to draw the image in, which it covers. */
   aspectRatio?: LeafletImageAspectRatio;
   fullBleed?: boolean;
+  /** Asks for the image's whole height, where a reader would limit it. */
+  uncappedHeight?: boolean;
+  /** `false` when the image isn't one to open larger. */
+  zoomable?: boolean;
+  /** Rich text shown with the image: `{ plaintext, facets? }`. */
+  caption?: unknown;
+  /** Other renderings for a wider figure: see `leafletImageVariants`. */
+  variants?: unknown;
 }
 
 export interface LeafletCodeBlock {

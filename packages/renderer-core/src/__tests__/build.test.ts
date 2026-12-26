@@ -107,6 +107,65 @@ describe("buildRenderTree — leaflet", () => {
     expect(image.alt).toBe("Alt");
   });
 
+  it("keeps an image from being zoomable only when it says so", () => {
+    const tree = build(
+      leafletDoc([
+        { ...lf.image("bafystill"), zoomable: false },
+        { ...lf.image("bafyopens"), zoomable: true },
+        lf.image("bafyunsaid"),
+      ]),
+    );
+    const images = tree.children as Array<
+      Extract<BlockNode, { type: "image" }>
+    >;
+    expect(images.map((image) => image.zoomable)).toEqual([
+      false,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("reads an image's caption, shape and variants", () => {
+    const tree = build(
+      leafletDoc([
+        {
+          ...lf.image("bafynarrow", "Alt"),
+          aspectRatio: { width: 400, height: 500 },
+          caption: { plaintext: " A caption " },
+          variants: [
+            {
+              minWidth: 900,
+              image: lf.image("bafylate").image,
+              aspectRatio: { width: 2, height: 1 },
+            },
+            // A second for the same width, and ones without a width: left out.
+            { minWidth: 900, image: lf.image("bafysecond").image },
+            { image: lf.image("bafynowhere").image },
+            { minWidth: "wide", image: lf.image("bafyword").image },
+            // No image or usable shape of its own: the block's.
+            { minWidth: 480, aspectRatio: { width: 0, height: 1 } },
+            // Its own image and no shape: drawn whole.
+            { minWidth: 640, image: lf.image("bafywhole").image },
+          ],
+        },
+      ]),
+    );
+    const image = tree.children[0] as Extract<BlockNode, { type: "image" }>;
+    const cdn = (cid: string) =>
+      `https://cdn.bsky.app/img/feed_fullsize/plain/${encodeURIComponent(
+        AUTHOR,
+      )}/${cid}@png`;
+
+    expect(image.caption).toBe("A caption");
+    expect(image.aspectRatio).toBe(0.8);
+    expect(image.crop).toBe(true);
+    expect(image.variants).toEqual([
+      { minWidth: 480, src: cdn("bafynarrow"), aspectRatio: 0.8 },
+      { minWidth: 640, src: cdn("bafywhole") },
+      { minWidth: 900, src: cdn("bafylate"), aspectRatio: 2 },
+    ]);
+  });
+
   it("keeps how a page aligns its text, but not a list or an image", () => {
     const token = "pub.leaflet.pages.linearDocument#textAlign";
     const tree = build(
@@ -137,6 +196,14 @@ describe("buildRenderTree — leaflet", () => {
     ]);
     // Centred text gets no drop cap.
     expect(tree.children[0]).toMatchObject({ dropCap: false });
+  });
+
+  it("leaves an image without them as it was", () => {
+    const tree = build(leafletDoc([lf.image("bafycid", "Alt")]));
+    const image = tree.children[0] as Extract<BlockNode, { type: "image" }>;
+    expect(image.caption).toBeUndefined();
+    expect(image.crop).toBeUndefined();
+    expect(image.variants).toBeUndefined();
   });
 
   it("builds blob image URLs on a custom image CDN", () => {

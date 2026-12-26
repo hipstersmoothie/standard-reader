@@ -1,7 +1,12 @@
 import type { CalloutKind } from "@standard-reader/renderer-core";
 import type { ComponentType, ReactNode } from "react";
 
-import type { AspectRatio, TableRow, TextAlignment } from "../types";
+import type {
+  AspectRatio,
+  ImageVariant,
+  TableRow,
+  TextAlignment,
+} from "../types";
 
 /**
  * Components come in two categories:
@@ -156,8 +161,21 @@ export interface ImageProps {
   aspectRatio?: AspectRatio;
   /** Leaflet full-bleed images request edge-to-edge layout. */
   fullBleed?: boolean;
+  /** The image asks not to have its height limited. */
+  uncappedHeight?: boolean;
+  /** `false` when the image isn't one to open larger. */
+  zoomable?: boolean;
   /** Optional caption, for formats that carry one apart from the alt text. */
   caption?: string;
+  /** Whether to crop the image to `aspectRatio`, not only lay it out by it. */
+  crop?: boolean;
+  /**
+   * Renderings for a wider figure, narrowest first. One applies once the
+   * figure is at least its `minWidth` CSS pixels wide (or the renderer's own
+   * threshold for its `size`), and the widest that applies is the one to
+   * draw. `src` and `aspectRatio` are for the figure at its narrowest.
+   */
+  variants?: Array<ImageVariant>;
 }
 
 export interface IframeProps {

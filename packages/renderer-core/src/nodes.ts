@@ -60,6 +60,18 @@ export type InlineNode =
     };
 
 /**
+ * Another rendering of an image, for a figure wider than the image's own
+ * fields are for. It applies once the figure (the element the image fills) is
+ * at least `minWidth` CSS pixels wide. The widest variant that applies is the one drawn.
+ */
+export interface ImageVariant {
+  minWidth: number;
+  src: string;
+  /** The shape it covers, cropped to fit. Without one it is drawn whole. */
+  aspectRatio?: AspectRatio;
+}
+
+/**
  * The image's source as it appeared in the record, carried alongside the
  * resolved `src` URL.
  *
@@ -177,7 +189,15 @@ export type BlockNode =
       alt: string;
       aspectRatio?: AspectRatio;
       fullBleed?: boolean;
+      /** The image asks not to have its height limited. */
+      uncappedHeight?: boolean;
+      /** `false` when the image isn't one to open larger. */
+      zoomable?: boolean;
       caption?: string;
+      /** Whether to crop the image to `aspectRatio`, not only lay it out by it. */
+      crop?: boolean;
+      /** Renderings for a wider figure, narrowest first: see `ImageVariant`. */
+      variants?: Array<ImageVariant>;
       /** Original record-level source, for format-to-format conversion. */
       source?: ImageSource;
     }
